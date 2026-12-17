@@ -67,6 +67,8 @@ class CalcApp {
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_SET_LIMIT_TEXT
         Calc::maximum_user_input;
 #else
+#warning                                                                       \
+    "Calc tests require HE_GUI_FRAMEWORK_SUPPORT_SET_LIMIT_TEXT and user input is limited to 30000 characters"
         // Max units for Edit control and can't be changed:
         30000;
 #endif
@@ -145,13 +147,12 @@ public:
         Normalizer to_ascii(input.text(), input.length(), _equasion);
         if (to_ascii.failed()) [[unlikely]] {
           token.position = to_ascii.normalized();
-          issue(token, Calc::Issue::unparsable);
 #else
         input.read(CP_ACP, _equasion);
         if (input.length() != _equasion.length()) [[unlikely]] {
           token.position = _equasion.length();
-          issue(token, Calc::Issue::unparsable);
 #endif
+          issue(token, Calc::Issue::unparsable);
         } else {
           Calc::Lexer lexer(_equasion);
           Calc::Parser parser(lexer);
@@ -173,7 +174,7 @@ public:
    */
   [[nodiscard]] auto close(const HWND window) const noexcept {
     save_program_data(window);
-    return EndDialog(window, 0);
+    return EndDialog(window, EXIT_SUCCESS);
   }
 
   /**
@@ -209,8 +210,17 @@ public:
 
     layout_init(main_window);
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_EXTENDENT_STYLES
+    /**
+     * Allow any EOL for input because the Normalizer converts it to a space,
+     * this also speedup and cleanup formatting.
+     */
+#ifdef CALC_GUI_TESTS_ENABLED
     set_extended_style(_layout.handle(1), ES_EX_ALLOWEOL_ALL);
+#endif
     set_extended_style(_layout.handle(0), ES_EX_ALLOWEOL_ALL);
+#else
+#warning                                                                       \
+    "Calc require HE_GUI_FRAMEWORK_SUPPORT_EXTENDENT_STYLES for user input can process all EOL characters."
 #endif
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_SET_LIMIT_TEXT
     set_text_limit(_layout.handle(0), cfg::input_max_text_length);
@@ -221,13 +231,15 @@ public:
       _equasion.reserve(cfg::input_max_text_length * 4);
 #ifdef CALC_GUI_TESTS_ENABLED
       gui_tests();
-      goto_end_of_text(_layout.handle(1));
 #endif
       load_program_data(main_window);
     } catch (const std::exception &e) {
       set_exception(e.what());
     }
 
+#ifdef CALC_GUI_TESTS_ENABLED
+    goto_end_of_text(_layout.handle(1));
+#endif
     goto_end_of_text(_layout.handle(0));
 
     return TRUE;
@@ -387,6 +399,7 @@ private:
    * @brief Load Calc data from the system database
    */
   inline void load_program_data(const HWND main_window) {
+    _program_data_saved = false;
     Edit input(_layout.handle(0), cfg::input_max_text_length);
     const RegRead reg(HKEY_CURRENT_USER, cfg::reg_key);
 #ifdef CALC_TESTS_ENABLED
@@ -445,10 +458,16 @@ private:
     SetWindowPlacement(main_window, &wp);
   }
 
+public:
   /**
    * @brief Save Calc data to the system database
    */
-  inline void save_program_data(const HWND main_window) const noexcept {
+  void save_program_data(const HWND main_window) const noexcept {
+    if (_program_data_saved) {
+      return;
+    } else {
+      _program_data_saved = true;
+    }
     const RegWrite reg(HKEY_CURRENT_USER, cfg::reg_key);
 #ifndef CALC_TESTS_ENABLED
     const EditView input(_layout.handle(0));
@@ -473,6 +492,7 @@ private:
 #endif
   }
 
+private:
   /**
    * @brief About window helpers
    */
@@ -505,6 +525,9 @@ private:
                                             const LPARAM lParam) noexcept {
       return open_link(about_window, lParam, IDC_LINK_HOMEPAGE);
     }
+#else
+#warning                                                                       \
+    "Calc homepage link in About needs HE_GUI_FRAMEWORK_SUPPORT_LINK_WINDOW"
 #endif
     /// @brief Close about window
     [[nodiscard]] static BOOL close(const HWND about_window,
@@ -544,9 +567,10 @@ private:
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DPI_CHANGES
   [[no_unique_address]] UINT _dpi [[indeterminate]];
 #endif
+  [[no_unique_address]] mutable bool _program_data_saved [[indeterminate]];
 };
 
-static CalcApp gui;
+static CalcApp calc_app;
 
 /// @brief About dialog callback processing (resource-based).
 static INT_PTR CALLBACK about_proc(const HWND about_window, const UINT message,
@@ -555,22 +579,22 @@ static INT_PTR CALLBACK about_proc(const HWND about_window, const UINT message,
   switch (message) {
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DARK_MODE
   case WM_INITDIALOG:
-    gui.theme().apply(about_window);
+    calc_app.theme().apply(about_window);
     return TRUE;
   case WM_CTLCOLORDLG:
-    return gui.theme().dialog_background();
+    return calc_app.theme().dialog_background();
   case WM_CTLCOLORSTATIC:
-    return gui.theme().static_control(wParam);
+    return calc_app.theme().static_control(wParam);
   case WM_SYSCOLORCHANGE:
-    gui.theme().apply(about_window, true);
+    calc_app.theme().apply(about_window, true);
     return TRUE;
 #endif
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_LINK_WINDOW
   case WM_NOTIFY:
-    return gui.about().open_homepage(about_window, lParam);
+    return calc_app.about().open_homepage(about_window, lParam);
 #endif
   case WM_COMMAND:
-    return gui.about().close(about_window, wParam);
+    return calc_app.about().close(about_window, wParam);
   default:
     return FALSE;
   }
@@ -582,35 +606,36 @@ static INT_PTR CALLBACK main_proc(const HWND main_window, const UINT message,
                                   const LPARAM lParam) noexcept {
   switch (message) {
   case WM_GETMINMAXINFO:
-    return gui.minmaxinfo(lParam);
+    return calc_app.minmaxinfo(lParam);
   case WM_SIZE:
-    return gui.resize(lParam);
+    return calc_app.resize(lParam);
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DARK_MODE
   case WM_CTLCOLORDLG:
-    return gui.theme().dialog_background();
+    return calc_app.theme().dialog_background();
   case WM_CTLCOLOREDIT:
-    return gui.theme().edit(wParam);
+    return calc_app.theme().edit(wParam);
   case WM_CTLCOLORSTATIC:
-    return gui.theme().static_control(wParam);
+    return calc_app.theme().static_control(wParam);
   case WM_SYSCOLORCHANGE:
-    gui.theme().apply(main_window, true, true);
+    calc_app.theme().apply(main_window, true, true);
     return TRUE;
 #endif
   case WM_COMMAND:
-    return gui.calc(wParam);
+    return calc_app.calc(wParam);
   case WM_SYSCOMMAND:
-    return gui.about().create(main_window, wParam, about_proc);
+    return calc_app.about().create(main_window, wParam, about_proc);
   case WM_INITDIALOG:
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DARK_MODE
-    gui.theme().init(main_window);
+    calc_app.theme().init(main_window);
 #endif
-    return gui.init(main_window, lParam);
-#ifdef HE_GUI_FRAMEWORK_SUPPORT_AUTO_RESTART
+    return calc_app.init(main_window, lParam);
   case WM_ENDSESSION:
+    if (wParam) {
+      calc_app.save_program_data(main_window);
+    }
     return TRUE;
-#endif
   case WM_CLOSE:
-    return gui.close(main_window);
+    return calc_app.close(main_window);
   default:
     return FALSE;
   }
@@ -622,7 +647,7 @@ static INT_PTR CALLBACK main_proc(const HWND main_window, const UINT message,
 int WINAPI WinMain(const GUI::HINSTANCE instance,
                    const GUI::HINSTANCE /*prev_instance*/,
                    const GUI::LPSTR /*cmd_line*/, const int /*cmd_show*/) {
-  return GUI::gui.create(instance, GUI::main_proc);
+  return GUI::calc_app.create(instance, GUI::main_proc);
 }
 
 #else

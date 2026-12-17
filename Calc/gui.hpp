@@ -96,7 +96,7 @@ namespace GUI {
  */
 #endif
 
-#if (NTDDI_VERSION >= NTDDI_WINTHRESHOLD)
+#if (NTDDI_VERSION >= NTDDI_WIN10)
 /**
  * HE_GUI_FRAMEWORK_SUPPORT_WINDOWS_VERSION_CHECK removed because it's
  * overhead and the OS version checked only in compile time. Not fully
@@ -109,10 +109,9 @@ namespace GUI {
 
 #if (NTDDI_VERSION >= NTDDI_WIN10_RS5)
 /**
- * Allow any EOL for input because the Normalizer converts it to a space, this
- * also speedup and cleanup formatting.
+ * Support extended styles for Edit control
  */
-#define HE_GUI_FRAMEWORK_SUPPORT_EXTENDENT_STYLES // ES_EX_ALLOWEOL_ALL
+#define HE_GUI_FRAMEWORK_SUPPORT_EXTENDENT_STYLES
 #else
 #warning "Extended styles supported since Windows 10 RS5."
 #endif
@@ -479,16 +478,23 @@ public:
   /**
    * @brief Read text in the specified code page.
    *
-   * @param CP Code page to convert to.
+   * @param code_page Code page to convert to.
+   *
+   * @param output Reference to the string to write the text to.
    *
    * @return text in the specified code page to the output parameter.
+   *
+   * @see WideCharToMultiByte, std::string::resize_and_overwrite()
    */
-  void read(const UINT CP, std::string &output) const noexcept {
+  void read(const UINT code_page, std::string &output) const noexcept {
     assert(length() <= output.capacity());
     [[assume(length() <= output.capacity())]];
-    output.resize(output.capacity());
-    output.resize(WideCharToMultiByte(CP, 0, text(), length(), output.data(),
-                                      output.capacity(), NULL, NULL));
+    output.resize_and_overwrite(
+        output.capacity(),
+        [this, code_page](char *__restrict buffer, const size_t size) noexcept {
+          return static_cast<size_t>(WideCharToMultiByte(
+              code_page, 0, text(), length(), buffer, size, NULL, NULL));
+        });
   }
 
   /**
@@ -622,53 +628,56 @@ public:
   /**
    * @brief Write text in the specified code page.
    *
-   * @param CP Code page to convert from.
+   * @param code_page Code page to convert from.
    *
    * @param new_text Pointer to the text to write.
    *
    * @param new_length Length of the text in bytes.
+   *
+   * @see MultiByteToWideChar
    */
-  void write(const UINT CP, PCSTR const new_text,
+  void write(const UINT code_page, PCSTR const new_text,
              const UINT new_length) noexcept {
     assert(new_length <= max_length());
     [[assume(new_length <= max_length())]];
-    set_length(
-        MultiByteToWideChar(CP, 0, new_text, new_length, text(), max_length()));
+    set_length(MultiByteToWideChar(code_page, 0, new_text, new_length, text(),
+                                   max_length()));
   }
 
   /**
    * @brief Write text in the specified code page.
    *
-   * @param CP Code page to convert from.
+   * @param code_page Code page to convert from.
    *
    * @param text Pointer to the text to write.
    */
-  void write(const UINT CP, const std::string_view text) noexcept {
-    write(CP, text.data(), static_cast<UINT>(text.size()));
+  void write(const UINT code_page, const std::string_view text) noexcept {
+    write(code_page, text.data(), static_cast<UINT>(text.size()));
   }
 
   /**
    * @brief Write text in the specified code page.
    *
-   * @param CP Code page to convert from.
+   * @param code_page Code page to convert from.
    *
    * @param text Text to write.
    */
-  void write(const UINT CP, const std::string &text) noexcept {
-    write(CP, text.data(), static_cast<UINT>(text.size()));
+  void write(const UINT code_page, const std::string &text) noexcept {
+    write(code_page, text.data(), static_cast<UINT>(text.size()));
   }
 
   /**
    * @brief Write text in the specified code page.
    *
-   * @param CP Code page to convert from.
+   * @param code_page Code page to convert from.
    *
    * @param text Pointer to the text to write.
    *
    * @param text_end Pointer to the end of the text.
    */
-  void write(const UINT CP, PCSTR const text, PCSTR const text_end) noexcept {
-    write(CP, text, static_cast<UINT>(text_end - text));
+  void write(const UINT code_page, PCSTR const text,
+             PCSTR const text_end) noexcept {
+    write(code_page, text, static_cast<UINT>(text_end - text));
   }
 
 private:
