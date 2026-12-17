@@ -85,8 +85,8 @@ static constinit auto test_equasions = std::to_array<std::pair<std::string_view,
 	{ "1.00000000001e+2147483647",							std::numeric_limits<Value>::quiet_NaN() },
 
 	// those values produces max length of the output string:
-	{ "-1.23456789012345e-308",
-	   -1.23456789012345e-308 },
+	{ "-1.234567890123456789e-308",
+	   -1.234567890123456789e-308 },
 	{ "-92666518056446206563E-300",
 	  -9.2666518056446206563e-281 },
 	{ "-92666518056446206563E-327",

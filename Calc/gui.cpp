@@ -54,9 +54,9 @@ class CalcApp {
   struct CalcConfiguration {
     static constexpr const auto *reg_key = L"Software\\HedgehogInTheCPP\\Calc";
 
-    static constexpr LONG min_width = 354;
+    static constexpr LONG min_width = 375;
 
-    static constexpr LONG min_height = 170;
+    static constexpr LONG min_height = 171;
 
     static constexpr LONG default_shift = 100;
 
