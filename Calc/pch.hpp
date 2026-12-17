@@ -130,42 +130,13 @@ using Complex = std::complex<Value>;
 } // namespace Calc
 
 //---------------------------------------------------------------------------
-#if 0 // TODO cleanup after test?
-// Zmij compile options:
-// clang-format off
-// Tests time is : 81207ms. Without Tests time is : 118164ms.
-#if CALC_USED_128_BIT_FLOAT
-#warning "128-bit float type isn't supported by zmij. The library convert any output values to 64-bit double."
-#endif
-//#define ZMIJ_OPTIMIZE_SIZE 0 // Give best result. Don't need to use ZMIJ_OPTIMIZE_SIZE 1
-#ifdef _MSC_VER
-#pragma warning(push)
-#pragma warning(disable : 4100) // unreferenced formal parameter
-#pragma warning(disable : 4189) // local variable is initialized but not referenced
-#pragma warning(disable : 4242) // 'operator': conversion from 'type_x' to 'type_y', possible loss of data
-#pragma warning(disable : 4244) // conversion from 'type_x' to 'type_y', possible loss of data
-#pragma warning(disable : 4388) // 'operator': signed/unsigned mismatch
-#pragma warning(disable : 4390) // empty control statement has no effect
-#pragma warning(disable : 4456) // declaration of 'x' hides previous local declaration
-#pragma warning(disable : 4459) // declaration of 'x' hides global declaration
-#pragma warning(disable : 4554) // 'operator': check operator precedence for possible error; use parentheses to...
-#pragma warning(disable : 4804) // 'operator': unsafe use of type 'type_x' in operation
-#pragma warning(disable : 5245) // anonymous-namespace 'x': unreferenced function with internal linkage has been removed
-#endif
-// clang-format on
-#include "../../zmij/zmij.cc"
-#ifdef _MSC_VER
-#pragma warning(pop)
-#endif
-#endif
-//---------------------------------------------------------------------------
 // fmt compile options:
 // clang-format off
 #define FMT_HEADER_ONLY 1
 #if CALC_USED_128_BIT_FLOAT
-#define FMT_ZMIJ_USE_FLOAT128 1
+#define FMT_USE_FLOAT128 1
 #else
-#define FMT_ZMIJ_USE_FLOAT128 0
+#define FMT_USE_FLOAT128 0
 #endif
 /// Calc has only ASCII output.
 #define FMT_USE_LOCALE 0
