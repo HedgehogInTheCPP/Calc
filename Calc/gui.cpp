@@ -185,7 +185,7 @@ public:
    * @see init()
    */
   [[nodiscard]] static auto create(const HINSTANCE instance,
-                                   DlgProc main_proc) noexcept {
+                                   DLGPROC main_proc) noexcept {
     if (SUCCEEDED(DialogBoxParamW(instance, MAKEINTRESOURCEW(IDD_CALC_DIALOG),
                                   nullptr, main_proc,
                                   reinterpret_cast<LPARAM>(instance)))) {
@@ -506,7 +506,7 @@ private:
 
     /// @brief Create about window
     [[nodiscard]] static BOOL create(const HWND main_window, WPARAM wParam,
-                                     DlgProc about_proc) noexcept {
+                                     DLGPROC about_proc) noexcept {
       // IDM_ABOUTBOX must be in the system command range.
       static_assert(IDM_ABOUTBOX < 0xF000);
       static_assert((IDM_ABOUTBOX & 0xFFF0) == IDM_ABOUTBOX);

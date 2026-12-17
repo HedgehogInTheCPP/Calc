@@ -295,11 +295,6 @@ static void __cdecl _setup_crt_leak_check() noexcept {
 #endif
 //---------------------------------------------------------------------------
 /**
- * @brief Dialog procedure type.
- */
-typedef INT_PTR CALLBACK DlgProc(HWND, UINT, WPARAM, LPARAM) noexcept;
-
-/**
  * @brief Set application icons (small and big).
  *
  * @param main_window Handle to the application window.
