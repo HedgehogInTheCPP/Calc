@@ -27,7 +27,7 @@ static_assert(__cplusplus >= 202302L, "Calc is C++ latest-edge standard app");
 #define __SSE3__ 1   // explicitely enable SSE3 for 32 and 64 bit builds
 // That equals Pentium 4 Prescott - the maximum 32 bit CPU instructions.
 
-// Explicedly enabled because author disbled it for MSVC.
+// Explicedly enabled because author disabled it for MSVC.
 #define FMT_ZMIJ_USE_SSE 1
 
 #if defined(_M_X64) || defined(__x86_64__) || defined(__amd64__)
