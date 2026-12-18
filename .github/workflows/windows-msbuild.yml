@@ -70,12 +70,12 @@ jobs:
           $dependencies = @(
             @{
               Name = "fast_float"
-              Repository = "https://github.com/IRainman/fast_float.git"
+              Repository = "https://github.com/HedgehogInTheCPP/fast_float.git"
               Branch = "main"
             },
             @{
               Name = "fmt"
-              Repository = "https://github.com/IRainman/fmt.git"
+              Repository = "https://github.com/HedgehogInTheCPP/fmt.git"
               Branch = "main"
             },
             @{

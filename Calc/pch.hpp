@@ -27,7 +27,9 @@ static_assert(__cplusplus >= 202302L, "Calc is C++ latest-edge standard app");
 #define __SSE3__ 1   // explicitely enable SSE3 for 32 and 64 bit builds
 // That equals Pentium 4 Prescott - the maximum 32 bit CPU instructions.
 
+// Explicedly enabled because author disbled it for MSVC.
 #define FMT_ZMIJ_USE_SSE 1
+
 #if defined(_M_X64) || defined(__x86_64__) || defined(__amd64__)
 #define __SSSE3__ 1  // explicitely enable SSSE3 for 64 bit builds
 #define __SSE4_1__ 1 // explicitely enable SSE4.1 for 64 bit builds
@@ -38,8 +40,7 @@ static_assert(__cplusplus >= 202302L, "Calc is C++ latest-edge standard app");
 #endif
 #endif
 
-// #include <nmmintrin.h>
-#include <immintrin.h> // fast_float, Zmij, fmt
+#include <nmmintrin.h> // fast_float, Zmij, fmt
 //---------------------------------------------------------------------------
 // Calc compile options:
 // clang-format off
@@ -166,7 +167,7 @@ using Complex = std::complex<Value>;
 #if CALC_USED_128_BIT_FLOAT
 #warning "128-bit float type isn't supported by fast_float. The library convert any user input values to 64-bit double."
 #endif
-// https://github.com/IRainman/fast_float
+// https://github.com/HedgehogInTheCPP/fast_float
 // Tests time is: 48459ms.
 #define FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
 #define FASTFLOAT_ISNOT_CHECKED_BOUNDS

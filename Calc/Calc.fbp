@@ -507,7 +507,7 @@
             <property name="subclass">; ; forward_declare</property>
             <property name="toolbar_pane">0</property>
             <property name="tooltip"></property>
-            <property name="url">https://github.com/IRainman/Calc</property>
+            <property name="url">https://github.com/HedgehogInTheCPP/Calc</property>
             <property name="visited_color"></property>
             <property name="window_extra_style"></property>
             <property name="window_name"></property>

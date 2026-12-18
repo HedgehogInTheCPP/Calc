@@ -1,5 +1,5 @@
 # Calc
-[![CMake](https://github.com/irainman/calc/actions/workflows/cmake.yml/badge.svg)](https://github.com/irainman/calc/actions/workflows/cmake.yml) [![Release](https://github.com/irainman/calc/actions/workflows/release.yml/badge.svg)](https://github.com/irainman/calc/actions/workflows/release.yml) [![CodeFactor](https://www.codefactor.io/repository/github/irainman/calc/badge)](https://www.codefactor.io/repository/github/irainman/calc)
+[![CMake](https://github.com/HedgehogInTheCPP/calc/actions/workflows/cmake.yml/badge.svg)](https://github.com/HedgehogInTheCPP/calc/actions/workflows/cmake.yml) [![Release](https://github.com/HedgehogInTheCPP/calc/actions/workflows/release.yml/badge.svg)](https://github.com/HedgehogInTheCPP/calc/actions/workflows/release.yml) [![CodeFactor](https://www.codefactor.io/repository/github/HedgehogInTheCPP/calc/badge)](https://www.codefactor.io/repository/github/HedgehogInTheCPP/calc)
 
 Please give a star to this repo! 
 
@@ -10,7 +10,7 @@ http://studio2000.xyz/txt/calc.shtml
 This project uses libraries: 
 * [fmt](https://github.com/fmtlib/fmt) - printing 
 * [zmij](https://github.com/vitaut/zmij) - printing 64 bit float (as a fmt part)
-* [my fork of fast_float](https://github.com/IRainman/fast_float) - reading 64 bit float
+* [my fork of fast_float](https://github.com/HedgehogInTheCPP/fast_float) - reading 64 bit float
 
 ## DONE
 * Correct native Windows builds available in release page.

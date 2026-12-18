@@ -76,7 +76,7 @@
     <widget class="QLabel" name="linkHomepage">
 
      <property name="text">
-      <string>&lt;a href="https://github.com/IRainman/Calc"&gt;Homepage&lt;/a&gt;</string>
+      <string>&lt;a href="https://github.com/HedgehogInTheCPP/Calc"&gt;Homepage&lt;/a&gt;</string>
      </property>
 
      <property name="textFormat">

@@ -176,7 +176,7 @@
     <object class="wxHyperlinkCtrl" name="IDC_LINK_HOMEPAGE">
 
      <label>Homepage</label>
-     <url>https://github.com/IRainman/Calc</url>
+     <url>https://github.com/HedgehogInTheCPP/Calc</url>
 
     </object>
 
