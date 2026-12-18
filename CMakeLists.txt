@@ -62,19 +62,16 @@ endif()
 # pch.hpp includes these dependencies using repository-relative paths:
 #   ../../fast_float/include/fast_float/fast_float.h
 #   ../../fmt/include/fmt/compile.h
-#   ../../zmij/zmij.cc
 # Therefore the dependency repositories must be siblings of this repository.
 # -----------------------------------------------------------------------------
 
 set(CALC_DEPENDENCY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
 set(CALC_FAST_FLOAT_ROOT "${CALC_DEPENDENCY_ROOT}/fast_float")
 set(CALC_FMT_ROOT "${CALC_DEPENDENCY_ROOT}/fmt")
-set(CALC_ZMIJ_ROOT "${CALC_DEPENDENCY_ROOT}/zmij")
 
 set(CALC_REQUIRED_DEPENDENCY_FILES
   "${CALC_FAST_FLOAT_ROOT}/include/fast_float/fast_float.h"
   "${CALC_FMT_ROOT}/include/fmt/compile.h"
-  "${CALC_ZMIJ_ROOT}/zmij.cc"
 )
 
 foreach(CALC_DEPENDENCY_FILE IN LISTS CALC_REQUIRED_DEPENDENCY_FILES)
@@ -85,15 +82,13 @@ foreach(CALC_DEPENDENCY_FILE IN LISTS CALC_REQUIRED_DEPENDENCY_FILES)
       "Expected sibling directory layout:\n"
       "  ${CMAKE_CURRENT_SOURCE_DIR}\n"
       "  ${CALC_FAST_FLOAT_ROOT}\n"
-      "  ${CALC_FMT_ROOT}\n"
-      "  ${CALC_ZMIJ_ROOT}")
+      "  ${CALC_FMT_ROOT}")
   endif()
 endforeach()
 
 message(STATUS "Calc dependencies:")
 message(STATUS "  fast_float: ${CALC_FAST_FLOAT_ROOT}")
 message(STATUS "  fmt       : ${CALC_FMT_ROOT}")
-message(STATUS "  zmij      : ${CALC_ZMIJ_ROOT}")
 
 # -----------------------------------------------------------------------------
 # Target architecture
@@ -112,7 +107,7 @@ set(CALC_ARCH_FLAGS)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   if(CALC_TARGET_ARCH STREQUAL "x86-64")
-    # x86-64-v2: SSE3, SSSE3, SSE4.1 and SSE4.2.
+    # x86-64-v2: SSE4.2.
     set(CALC_ARCH_FLAGS -march=x86-64-v2)
     set(CALC_ARCH_DESCRIPTION "x86-64-v2 / SSE4.2")
   else()
@@ -173,7 +168,6 @@ target_include_directories(Calc PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/Calc"
   "${CALC_FAST_FLOAT_ROOT}/include"
   "${CALC_FMT_ROOT}/include"
-  "${CALC_ZMIJ_ROOT}"
 )
 
 target_precompile_headers(Calc PRIVATE
@@ -283,8 +277,8 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     "$<$<COMPILE_LANGUAGE:CXX>:-Wno-unknown-pragmas>"
     "$<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>"
 
-    # Requested compiler hardening/mitigation settings: disabled in both
-    # configurations. -U_FORTIFY_SOURCE also overrides distro-wide defines.
+    # Compiler hardening/mitigation settings: disabled in both configurations
+    # -U_FORTIFY_SOURCE also overrides distro-wide defines.
     "$<$<COMPILE_LANGUAGE:CXX>:-fno-stack-protector>"
     "$<$<COMPILE_LANGUAGE:CXX>:-fno-stack-clash-protection>"
     "$<$<COMPILE_LANGUAGE:CXX>:-fno-stack-check>"
@@ -308,7 +302,7 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   )
 
   target_link_options(Calc PRIVATE
-    # Requested ELF hardening/mitigation settings: disabled in both configs.
+    # ELF hardening/mitigation settings: disabled in both configs.
     -no-pie
     -Wl,-z,norelro
     -Wl,-z,execstack
