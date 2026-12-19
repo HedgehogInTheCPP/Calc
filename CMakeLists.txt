@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 4.5.0)
 
 project(Calc
-  VERSION 2026.12.17.2
+  VERSION 2026.12.19.0
   DESCRIPTION "Fast and power efficient scientific calculator"
   LANGUAGES CXX
 )
