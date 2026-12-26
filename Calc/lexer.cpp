@@ -61,11 +61,11 @@ constexpr inline void Lexer::read_number(Token &current) noexcept {
                                 | fast_float::chars_format::no_infnan
 #endif
       };
-  constexpr auto hints = fast_float::performance_hints::assume_round_to_nearest;
-  const auto res = fast_float::from_chars_advanced<hints>(
-      _current, _end, current.number, options);
-
-  if (res.ec == std::errc{}) {
+  constexpr auto hints = fast_float::performance_hints::assume_round_to_nearest
+      //| fast_float::performance_hints::short_numbers
+      ;
+  if (const auto res = fast_float::from_chars_advanced<hints>(
+          _current, _end, current.number, options)) {
     [[assume(current.number >= 0 &&
              current.number <= std::numeric_limits<Value>::max())]];
 
