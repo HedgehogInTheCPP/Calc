@@ -9,9 +9,8 @@
  * gui.hpp : Contains wrapers and other usable helpers to work with GUI, process
  * user input, write program output, work with system database, etc.
  *
- * Uses HE_GUI_FRAMEWORK framework (this file + targetver.h on Win32) for
- * Windows GUI and... TODO: Qt Widgets or what Qt is best? for cross-platform
- * GUI.
+ * Uses HE_GUI_FRAMEWORK (this file + targetver.h on Win32) for Windows GUI
+ * and... TODO: Qt Widgets or what Qt is best? for Linux and Android.
  */
 
 static_assert(__cplusplus >= 202302L,
@@ -19,8 +18,8 @@ static_assert(__cplusplus >= 202302L,
 
 //---------------------------------------------------------------------------
 
-#include <cstdint> // types
 #include <cassert> // assert
+#include <cstdint> // types
 #ifdef _WIN32
 #include <array>    // Layout
 #include <optional> // RegRead
