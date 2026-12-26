@@ -170,7 +170,6 @@ using Complex = std::complex<Value>;
 #endif
 // https://github.com/HedgehogInTheCPP/fast_float
 // Tests time is: 48459ms.
-#define FASTFLOAT_DONT_USE_NEW_DANIEL_LEMIRE_ALGORITHM // SSE4.2 classification not yet implemented.
 #define FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
 #define FASTFLOAT_ISNOT_CHECKED_BOUNDS
 // Wo options Tests time is: 53278ms. Original Tests time is: 56140ms.
