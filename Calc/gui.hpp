@@ -20,6 +20,7 @@ static_assert(__cplusplus >= 202302L,
 //---------------------------------------------------------------------------
 
 #include <cstdint> // types
+#include <cassert> // assert
 #ifdef _WIN32
 #include <array>    // Layout
 #include <optional> // RegRead
