@@ -46,10 +46,10 @@ constexpr static std::pair<Integer, Integer> decimalToFraction(Value number) {
 char *format(const Value value, Result &ret) noexcept {
   // https://www.exploringbinary.com/decimal-precision-of-binary-floating-point-numbers/
   if (std::isnormal(value)) {
-    return fmt::zmij::detail::write_general(
-        ret.data(), value, std::numeric_limits<Value>::digits10);
+    return zmij::detail::write_general(ret.data(), value,
+                                       std::numeric_limits<Value>::digits10);
   } else {
-    return fmt::zmij::detail::write(ret.data(), value);
+    return zmij::detail::write(ret.data(), value);
   }
 }
 
