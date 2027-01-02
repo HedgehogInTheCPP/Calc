@@ -496,18 +496,17 @@ private:
      */
     [[nodiscard]] inline constexpr auto unary_operator() const noexcept {
       auto c = _input[0];
-      return (c == U('+') || c == U('*') ||          // ASCII
-              c == U('/') || c == U(',') ||          // ASCII
-              c == 0xB7 /* MIDDLE DOT */ ||          // ANSI
-              c == 0xD7 /* MULTIPLICATION SIGN */ || // ANSI
-              c == 0xF7 /* DIVISION SIGN */ ||       // ANSI
-              c == 0x2062 ||                         // INVISIBLE TIMES
-              c == 0x2064 ||                         // INVISIBLE PLUS
-              c == 0x208A ||                         // SUBSCRIPT PLUS
-              (c >= 0x2200 && c <= 0x2219) ||        // Unicode before roots
-              (c >= 0x221F && c <= 0x22FF) ||        // Unicode after roots
-              c == 0xFE62 ||                         // SMALL PLUS
-              c == 0xFF0B ||                         // FULLWIDTH PLUS
+      return (c == U('+') || c == U('*') || c == U('/') || c == U(',') ||
+              c == 0xB7 ||                  // MIDDLE DOT
+              c == 0xD7 ||                  // MULTIPLICATION SIGN
+              c == 0xF7 ||                  // DIVISION SIGN
+              c == 0x2062 ||                // INVISIBLE TIMES
+              c == 0x2064 ||                // INVISIBLE PLUS
+              c == 0x208A ||                // SUBSCRIPT PLUS
+              c >= 0x2200 && c <= 0x2219 || // Unicode before roots
+              c >= 0x221F && c <= 0x22FF || // Unicode after roots
+              c == 0xFE62 ||                // SMALL PLUS
+              c == 0xFF0B ||                // FULLWIDTH PLUS
               unary_minus_sign());
     }
 
