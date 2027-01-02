@@ -67,7 +67,7 @@ const std::u16string_view input = u"½∜(7π÷2)";
 std::string result;
 equation.reserve(result.size() * 4);
 
-Normalizer to_ascii(input.data(), input.size(), result);
+const Normalizer to_ascii(input.data(), input.size(), result);
 
 if (result.size() != to_ascii.normalized()) {
     // Handle unsupported input or an incomplete expression.

@@ -46,37 +46,28 @@ namespace GUI {
  * @warning [[indeterminate]] is used because before init window isn't usable.
  *          That is the system API requirements.
  */
-class CalcApp {
+class CalcApp final {
   /**
    * @brief Calc GUI configuration.
    * Matches RC and system internals for correct work.
    */
-  struct CalcConfiguration {
-    static constexpr const auto *reg_key = L"Software\\HedgehogInTheCPP\\Calc";
+  static constexpr const Size _min_window_size{375, 171};
+  static constexpr const uint8_t _gui_elements{3};
+  static constexpr const uint8_t _default_shift{100};
 
-    static constexpr LONG min_width = 375;
+  static constexpr const auto _config_reg_key{
+      L"Software\\HedgehogInTheCPP\\Calc"};
 
-    static constexpr LONG min_height = 171;
-
-    static constexpr LONG default_shift = 100;
-
-    static constexpr uint8_t elements = 3;
-
-    /// @see https://learn.microsoft.com/windows/win32/controls/em-limittext
-    static constexpr UINT input_max_text_length =
+  /// @see https://learn.microsoft.com/windows/win32/controls/em-limittext
+  static constexpr uint32_t _input_max_length =
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_SET_LIMIT_TEXT
-        Calc::maximum_user_input;
+      Calc::user_input_max;
 #else
 #warning                                                                       \
     "Calc tests require HE_GUI_FRAMEWORK_SUPPORT_SET_LIMIT_TEXT and user input is limited to 30000 characters"
-        // Max units for Edit control and can't be changed:
-        30000;
+      // Max units for Edit control and can't be changed:
+      30000;
 #endif
-    static constexpr UINT input_max_data_size =
-        input_max_text_length * sizeof(WCHAR);
-  };
-
-  using cfg = CalcConfiguration;
 
 public:
   /*
@@ -86,9 +77,9 @@ public:
    *
    * @see create(), init()
    */
-  explicit inline CalcApp() noexcept {
+  inline CalcApp() noexcept {
 #ifdef _DEBUG
-    _setup_crt_leak_check();
+    setup_crt_leak_check();
 #endif
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DARK_MODE
     init_uxtheme_callers();
@@ -115,13 +106,16 @@ public:
   CalcApp &operator=(CalcApp const &) = delete;
   CalcApp(CalcApp &&) = delete;
 
-  inline ~CalcApp() noexcept = default;
+  constexpr inline ~CalcApp() noexcept = default;
 
   /**
    * @brief Perform calculation from the GUI
+   *
+   * @param wP WPARAM from the window message.
+   *
    *      System UTF-16 input (EditView)
    *              ↓
-   *      Unicode normalizer (Normalizer)
+   *      Unicode normalization (Normalizer)
    *              ↓
    *       ASCII expression (_equasion)
    *              ↓
@@ -133,34 +127,35 @@ public:
    *              ↓
    *            Result
    *              ↓
-   *    ASCII to system UTF-16 (set_result implicit)
+   *    ASCII to system UTF-16 (set_result implicit),
+   *    or if something went wrong (set_exception implicit)
    *              ↓
    *     System UTF-16 result
    */
-  [[nodiscard]] BOOL calc(const WPARAM wP) noexcept {
+  [[nodiscard]] auto perform_calculation(const WPARAM wP) noexcept {
     if (LOWORD(wP) == IDC_BUTTON_CALC && HIWORD(wP) == BN_CLICKED) {
       const EditView input(_layout.handle(0));
 
       try {
-        Calc::Token token [[indeterminate]];
+        Calc::Token result [[indeterminate]];
 #ifdef CALC_GUI_SUPPORT_UNICODE_INPUT
-        Normalizer to_ascii(input.text(), input.length(), _equasion);
-        if (to_ascii.failed()) [[unlikely]] {
-          token.position = to_ascii.normalized();
+        const Normalizer to_ascii(input.text(), input.length(), _equasion);
+        if (input.length() != to_ascii.normalized()) [[unlikely]] {
+          result.position = to_ascii.normalized();
 #else
         input.read(CP_ACP, _equasion);
         if (input.length() != _equasion.length()) [[unlikely]] {
           token.position = _equasion.length();
 #endif
-          issue(token, Calc::Issue::unparsable);
+          issue(result, Calc::Issue::unparsable);
         } else {
           Calc::Lexer lexer(_equasion);
           Calc::Parser parser(lexer);
-          parser.result(token);
+          parser.result(result);
         }
 
         Calc::Result text [[indeterminate]];
-        set_result(text.data(), Calc::format(token, text));
+        set_result(text.data(), Calc::format(result, text));
       } catch (const std::exception &e) {
         set_exception(e.what());
       }
@@ -202,7 +197,7 @@ public:
    *
    * @see create()
    */
-  [[nodiscard]] BOOL init(const HWND main_window,
+  [[nodiscard]] auto init(const HWND main_window,
                           const LPARAM lParam) noexcept {
     set_icons(main_window, reinterpret_cast<HINSTANCE>(lParam));
 
@@ -223,12 +218,12 @@ public:
     "Calc require HE_GUI_FRAMEWORK_SUPPORT_EXTENDENT_STYLES for user input can process all EOL characters."
 #endif
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_SET_LIMIT_TEXT
-    set_text_limit(_layout.handle(0), cfg::input_max_text_length);
+    set_text_limit(_layout.handle(0), _input_max_length);
 #endif
 
     try {
       // Allocate user input memory nearby
-      _equasion.reserve(cfg::input_max_text_length * 4);
+      _equasion.reserve(_input_max_length * 4);
 #ifdef CALC_GUI_TESTS_ENABLED
       gui_tests();
 #endif
@@ -245,41 +240,30 @@ public:
     return TRUE;
   }
 
-  /**
-   * @brief Resize Calc window.
-   */
-  [[nodiscard]] BOOL resize(const LPARAM lParam) noexcept {
-    _layout.resize(LOWORD(lParam), HIWORD(lParam));
-    return TRUE;
+  /// @brief Resize Calc window.
+  [[nodiscard]] auto resize(const LPARAM size) noexcept {
+    return _layout.resize(size);
   }
 
-  /**
-   * @brief Set system minimal sizes for Calc window.
-   */
-  [[nodiscard]] inline BOOL minmaxinfo(const LPARAM lParam) const noexcept {
-    const auto lpMMI = reinterpret_cast<LPMINMAXINFO>(lParam);
-    lpMMI->ptMinTrackSize.x = _layout.min_x();
-    lpMMI->ptMinTrackSize.y = _layout.min_y();
-    return TRUE;
+  /// @brief Set system minimal sizes for Calc window.
+  [[nodiscard]] auto minmaxinfo(const LPARAM min_max_info) const noexcept {
+    return _layout.minmaxinfo(min_max_info);
   }
 
-  /**
-   * @brief Initialize layout helper for resizing.
-   */
+  /// @brief Initialize layout helper for resizing.
   inline void layout_init(const HWND main_window) noexcept {
     // clang-format off
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DPI_CHANGES
     _dpi = dpi(main_window);
-
-    _layout.init_min_sizes(main_window, physical(cfg::min_width, _dpi), physical(cfg::min_height, _dpi));
+    _layout.init_min_sizes(main_window, to_physical(_min_window_size, _dpi));
 #else
-    _layout.init_min_sizes(main_window, cfg::min_width, cfg::min_height);
+    _layout.init_min_sizes(main_window, _min_window_size);
 #endif
     _layout.init_window(main_window);
     _layout.init_anchor(main_window, 0, IDC_EDIT_INPUT,  Anchor::HorizontalStretch | Anchor::VerticalStretch);
     _layout.init_anchor(main_window, 1, IDC_EDIT_RESULT, Anchor::Right | Anchor::Bottom);
     _layout.init_anchor(main_window, 2, IDC_BUTTON_CALC, Anchor::Right | Anchor::Bottom);
-                       static_assert(3 == cfg::elements);
+                       static_assert(3 == _gui_elements);
     // clang-format on
   }
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DARK_MODE
@@ -296,115 +280,108 @@ private:
    *
    * @see normalizer_tests, Normalizer, Edit, EditView
    */
-  inline void gui_tests() {
-    std::string output [[indeterminate]];
-    output.resize(cfg::input_max_text_length);
-    auto output_end = output.data();
+  void gui_tests() {
+    std::string test_result [[indeterminate]];
+    test_result.resize(_input_max_length);
+    auto test_result_end = test_result.data();
 
-    const auto start = std::chrono::steady_clock::now();
+    using namespace std::chrono;
+    const auto start = steady_clock::now();
 #ifdef CALC_TESTS_DEV_ENABLED // Development
-    unsigned int failed = 0;
+    uint32_t failed = 0;
 #else // Performance
-    std::wstring wide_string [[indeterminate]];
-    wide_string.resize(cfg::input_max_text_length);
-    constexpr unsigned int count = 1'000'000;
-    for (unsigned int i = count + 1; --i != 0;)
+    std::wstring input;
+    input.reserve(_input_max_length);
+    constexpr uint32_t repeat = 1'000'000;
+    for (auto i{repeat + 1}; --i != 0;)
 #endif
     for (const auto &test : normalizer_tests) {
+
 #ifdef CALC_TESTS_DEV_ENABLED // Development
 
       // Write UTF-8 text to the input Edit
       {
-        Edit input(_layout.handle(0), cfg::input_max_text_length);
+        Edit input(_layout.handle(0), _input_max_length);
         input.write(CP_UTF8, test.input);
       }
+
       // Read UTF-16 text from the input EditView
       const EditView input(_layout.handle(0));
-
       // Convert UTF-16 text to ASCII representation
-      Normalizer normalizer(input.text(), input.length(), _equasion);
+      const Normalizer to_ascii(input.text(), input.length(), _equasion);
 
-      // If result unexpected:
-      const bool unexpected =
-          test.failed != normalizer.failed() || test.output != _equasion;
+      const auto to_ascii_failed = input.length() != to_ascii.normalized();
+      const auto unexpected =
+          test.failed != to_ascii_failed || test.output != _equasion;
       if (unexpected) {
         ++failed;
       }
 
-      output_end =
-          fmt::format_to(output_end,
-                         FMT_COMPILE("Test: {}, {},\"{}\"\n"
-                                     "should fail = {}\n"
-                                     "is failed   = {}\n"
-                                     "output = {},\"{}\"\n"
-                                     "expect = {},\"{}\"\n\n"),
-                         unexpected ? "FAIL" : "OK", input.length(), test.input,
-                         test.failed, normalizer.failed(), _equasion.length(),
-                         _equasion, test.output.length(), test.output);
-#else
+      test_result_end = fmt::format_to(
+          test_result_end,
+          FMT_COMPILE("Test: {}, {},\"{}\"\n"
+                      "should fail = {} is failed = {}\n"
+                      "output = {},\"{}\"\n"
+                      "expect = {},\"{}\"\n\n"),
+          unexpected ? "FAILED" : "OK", input.length(), test.input, test.failed,
+          to_ascii_failed, _equasion.length(), _equasion, test.output.length(),
+          test.output);
+
+#else // Performance
+
         // Convert UTF-8 text to the UTF-16 text for the test
-        const UINT length = static_cast<UINT>(MultiByteToWideChar(
-            CP_UTF8, 0, test.input.data(), test.input.length(),
-            wide_string.data(), cfg::input_max_text_length));
+        input.resize_and_overwrite(
+            input.capacity(),
+            std::bind_front(multi_byte_to_wide_char, CP_UTF8, test.input.data(),
+                            static_cast<UINT>(test.input.length())));
 
         // Convert UTF-16 text to ASCII representation with normalization
-        [[maybe_unused]] Normalizer normalizer(wide_string.data(), length,
-                                               _equasion);
+        [[maybe_unused]] Normalizer normalizer(
+            input.data(), static_cast<UINT>(input.length()), _equasion);
 #endif
     }
 
-    const auto end = std::chrono::steady_clock::now();
-#ifdef CALC_TESTS_DEV_ENABLED // Development
-    output_end = fmt::format_to(
-        output_end,
-        FMT_COMPILE(
-            "GUI {}|{}, {}us/case"), // hz why not μ nor µ is working here
+    const auto end = steady_clock::now();
+    test_result_end = fmt::format_to(
+        test_result_end,
+#ifdef CALC_TESTS_DEV_ENABLED
+        FMT_COMPILE("GUI {}|{}, {}us/case"), // not μ nor µ is working here
         normalizer_tests.size() - static_cast<size_t>(failed), failed,
-        std::chrono::duration_cast<std::chrono::microseconds>(
-            (end - start) / normalizer_tests.size())
-            .count());
+        duration_cast<microseconds>((end - start) / normalizer_tests.size())
 #else // Performance
-    output_end =
-        fmt::format_to(output_end, FMT_COMPILE("Normalizer {}ns/case."),
-                       std::chrono::duration_cast<std::chrono::nanoseconds>(
-                           (end - start) / (normalizer_tests.size() * count))
-                           .count());
+        FMT_COMPILE("Normalizer {}ns/case."),
+        duration_cast<nanoseconds>((end - start) /
+                                   (normalizer_tests.size() * repeat))
 #endif
-    Edit result(_layout.handle(1), cfg::input_max_text_length);
-    result.write(CP_UTF8, output.data(), output_end);
+            .count());
+
+    Edit result(_layout.handle(1), _input_max_length);
+    result.write(CP_UTF8, test_result.data(), test_result_end);
   }
 #endif
   /**
    * @brief Set exception text to the result Edit
    */
-  inline void set_exception(const char *text) const noexcept {
+  void set_exception(const char *text) const noexcept {
     set_text(_layout.handle(1), text);
   }
 
   /**
    * @brief Set result text to the result Edit
    */
-  inline void set_result(char *text, char *text_end) const noexcept {
+  void set_result(char *text, char *text_end) const noexcept {
     set_text(_layout.handle(1), text, text_end);
-  }
-
-  /**
-   * @brief Set result text to the result Edit
-   */
-  inline void set_result(char *text, const UINT size) const noexcept {
-    set_text(_layout.handle(1), text, size);
   }
 
   /**
    * @brief Load Calc data from the system database
    */
-  inline void load_program_data(const HWND main_window) {
+  void load_program_data(const HWND main_window) {
     _program_data_saved = false;
-    Edit input(_layout.handle(0), cfg::input_max_text_length);
-    const RegRead reg(HKEY_CURRENT_USER, cfg::reg_key);
+    Edit input(_layout.handle(0), _input_max_length);
+    const RegRead reg(HKEY_CURRENT_USER, _config_reg_key);
 #ifdef CALC_TESTS_ENABLED
-    const auto tests = Calc::tests();
-    input.write(CP_UTF8, tests.data(), static_cast<UINT>(tests.size()));
+    input.write(CP_UTF8, Calc::tests());
 #else
     input.set_size(reg.read(L"input", input.data(), input.max_size()));
 #endif
@@ -425,35 +402,24 @@ private:
 
     if (left && top && right && bottom) {
       // -> use saved position
+      wp.rcNormalPosition.left = *left;
+      wp.rcNormalPosition.top = *top;
+      wp.rcNormalPosition.right = *right;
+      wp.rcNormalPosition.bottom = *bottom;
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DPI_CHANGES
       if (saved_dpi) {
         // -> use with saved dpi
-        const auto dpi = *saved_dpi;
-        wp.rcNormalPosition.left = physical(*left, dpi);
-        wp.rcNormalPosition.top = physical(*top, dpi);
-        wp.rcNormalPosition.right = physical(*right, dpi);
-        wp.rcNormalPosition.bottom = physical(*bottom, dpi);
-      } else {
-#endif
-        // -> use as is
-        wp.rcNormalPosition.left = *left;
-        wp.rcNormalPosition.top = *top;
-        wp.rcNormalPosition.right = *right;
-        wp.rcNormalPosition.bottom = *bottom;
-#ifdef HE_GUI_FRAMEWORK_SUPPORT_DPI_CHANGES
+        to_physical(wp.rcNormalPosition, *saved_dpi);
       }
 #endif
     } else {
       // -> use default position
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DPI_CHANGES
-      const auto shift = physical(cfg::default_shift, _dpi);
+      const auto shift = to_physical(_default_shift, _dpi);
 #else
-      const auto &shift = cfg::default_shift;
+      const auto &shift = _default_shift;
 #endif
-      wp.rcNormalPosition.left = shift;
-      wp.rcNormalPosition.top = shift;
-      wp.rcNormalPosition.right = _layout.min_width() + shift;
-      wp.rcNormalPosition.bottom = _layout.min_height() + shift;
+      wp.rcNormalPosition = Rect(_layout.min_size(), shift);
     }
     SetWindowPlacement(main_window, &wp);
   }
@@ -468,7 +434,7 @@ public:
     } else {
       _program_data_saved = true;
     }
-    const RegWrite reg(HKEY_CURRENT_USER, cfg::reg_key);
+    const RegWrite reg(HKEY_CURRENT_USER, _config_reg_key);
 #ifndef CALC_TESTS_ENABLED
     const EditView input(_layout.handle(0));
     reg.write(L"input", input.data(), input.size());
@@ -479,17 +445,13 @@ public:
     reg.write(L"flags", wp.flags);
     reg.write(L"showCmd", wp.showCmd);
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DPI_CHANGES
-    reg.write(L"left", logical(wp.rcNormalPosition.left, _dpi));
-    reg.write(L"top", logical(wp.rcNormalPosition.top, _dpi));
-    reg.write(L"right", logical(wp.rcNormalPosition.right, _dpi));
-    reg.write(L"bottom", logical(wp.rcNormalPosition.bottom, _dpi));
     reg.write(L"savedDpi", _dpi);
-#else
+    to_logical(wp.rcNormalPosition, _dpi);
+#endif
     reg.write(L"left", wp.rcNormalPosition.left);
     reg.write(L"top", wp.rcNormalPosition.top);
     reg.write(L"right", wp.rcNormalPosition.right);
     reg.write(L"bottom", wp.rcNormalPosition.bottom);
-#endif
   }
 
 private:
@@ -549,8 +511,8 @@ private:
    *
    * @param instance Handle to the application instance.
    */
-  static inline void set_icons(const HWND main_window,
-                               const HINSTANCE instance) noexcept {
+  static void set_icons(const HWND main_window,
+                        const HINSTANCE instance) noexcept {
     // clang-format off
     set_application_icons(main_window, instance,
         MAKEINTRESOURCEW(IDR_MAINFRAME_SMALL),
@@ -560,7 +522,7 @@ private:
 
   [[no_unique_address]] std::string _equasion [[indeterminate]];
 
-  [[no_unique_address]] Layout<cfg::elements> _layout [[indeterminate]];
+  [[no_unique_address]] Layout<_gui_elements> _layout [[indeterminate]];
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DARK_MODE
   [[no_unique_address]] Theme _theme [[indeterminate]];
 #endif
@@ -621,7 +583,7 @@ static INT_PTR CALLBACK main_proc(const HWND main_window, const UINT message,
     return TRUE;
 #endif
   case WM_COMMAND:
-    return calc_app.calc(wParam);
+    return calc_app.perform_calculation(wParam);
   case WM_SYSCOMMAND:
     return calc_app.about().create(main_window, wParam, about_proc);
   case WM_INITDIALOG:
