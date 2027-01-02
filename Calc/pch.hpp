@@ -28,6 +28,7 @@ static_assert(__cplusplus >= 202302L, "Calc is C++ latest-edge standard app");
 // That equals Pentium 4 Prescott - the maximum 32 bit CPU instructions.
 
 // Explicedly enabled because author disabled it for MSVC.
+#define ZMIJ_USE_SSE 1
 #define FMT_ZMIJ_USE_SSE 1
 
 #if defined(_M_X64) || defined(__x86_64__) || defined(__amd64__)
@@ -36,6 +37,7 @@ static_assert(__cplusplus >= 202302L, "Calc is C++ latest-edge standard app");
 #define __SSE4_2__ 1 // explicitely enable SSE4.2 for 64 bit builds
 //  That equals x86_64 v2 instructions.
 
+#define ZMIJ_USE_SSE4_1 1
 #define FMT_ZMIJ_USE_SSE4_1 1
 #endif
 #endif
@@ -72,8 +74,10 @@ static_assert(__cplusplus >= 202302L, "Calc is C++ latest-edge standard app");
 #include "types.hpp" // types used by Calc and HE_GUI_FRAMEWORK
 // add headers that you want to pre-compile here:
 
-#include <array>         // Calc | HE_GUI_FRAMEWORK
-#include <cassert>       // HE_GUI_FRAMEWORK
+#include <array> // Calc | HE_GUI_FRAMEWORK
+#ifdef _DEBUG
+#include <cassert> // HE_GUI_FRAMEWORK | GUI Normalizer
+#endif
 #include <cstdint>       // Calc | HE_GUI_FRAMEWORK
 #include <limits>        // Calc
 #include <new>           // Calc Formatter | GUI Normalizer
@@ -190,7 +194,6 @@ using Complex = std::complex<Value>;
 
 //---------------------------------------------------------------------------
 // fast_float compile options:
-// #define FASTFLOAT_USE_SIMD 0
 // clang-format off
 #if CALC_USED_128_BIT_FLOAT
 #warning "128-bit float type isn't supported by fast_float. The library convert any user input values to 64-bit double."

@@ -95,7 +95,7 @@ std::string tests() {
   std::string output;
   output.resize(
 #ifdef CALC_TESTS_DEV_ENABLED // Development
-      maximum_user_input
+      user_input_max
 #else // Performance
       std::hardware_destructive_interference_size
 #endif

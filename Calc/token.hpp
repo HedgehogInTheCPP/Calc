@@ -33,10 +33,10 @@ static_assert(static_cast<size_t>(Issue::_count) == issue_text.size());
 //---------------------------------------------------------------------------
 
 /// @brief Maximum length of the issue text.
-consteval auto maximum_issue_text_length() noexcept {
-  size_t ret = 0;
+consteval auto calculate_issue_length_max() noexcept {
+  uint8_t ret = 0;
   for (const auto &i : issue_text) {
-    ret = std::max(ret, i.size());
+    ret = std::max(ret, static_cast<uint8_t>(i.size()));
   }
   return ret;
 }
@@ -45,32 +45,32 @@ consteval auto maximum_issue_text_length() noexcept {
  * @brief Maximum length of the issue text,
  *        including the position and ": " prefix.
  */
-constexpr uint8_t maximum_issue_length =
+constexpr uint8_t issue_length_max =
     2 + // text added by formatter
-    static_cast<uint8_t>(std::numeric_limits<EquationPosition>::max_digits10) +
-    static_cast<uint8_t>(maximum_issue_text_length());
+    std::numeric_limits<EquationPosition>::digits10 +
+    calculate_issue_length_max();
 
 //---------------------------------------------------------------------------
 
 /// @brief Maximum length of the user input
-constexpr EquationPosition maximum_user_input = 128 * 1024;
+constexpr EquationPosition user_input_max{128 * 1024};
 
 /// @brief Maximum length of the Value type in the string representation.
-constexpr uint8_t maximum_value_length =
+constexpr uint8_t value_length_max{
     1 +                                        // sign
     1 +                                        // point
     std::numeric_limits<Value>::max_digits10 + // subnormals numbers
     1 +                                        // exponent symbol
     1 +                                        // sign of exponent
-    exponent_precision;                        // exponent numbers
+    exponent_precision};                       // exponent numbers
 
 /// @brief Stack type for result formatting.
 using Result = std::array<char,
 #ifdef CALC_TESTS_ENABLED
                           1024
 #else
-               std::max(maximum_value_length, maximum_issue_length /*,
-                                   static_cast<EquationPosition>(fmt::zmij::double_buffer_size)*/) +
+                          std::max(value_length_max, issue_length_max /*,
+                              static_cast<uint8_t>(zmij::double_buffer_size)*/) +
                               1 /*potencial C terminator in the system API*/
 #endif
                           >;
