@@ -414,12 +414,13 @@ private:
 #endif
     } else {
       // -> use default position
+      wp.rcNormalPosition = Rect(_layout.min_size(),
 #ifdef HE_GUI_FRAMEWORK_SUPPORT_DPI_CHANGES
-      const auto shift = to_physical(_default_shift, _dpi);
+                                 to_physical(_default_shift, _dpi)
 #else
-      const auto &shift = _default_shift;
+                                 _default_shift
 #endif
-      wp.rcNormalPosition = Rect(_layout.min_size(), shift);
+      );
     }
     SetWindowPlacement(main_window, &wp);
   }
