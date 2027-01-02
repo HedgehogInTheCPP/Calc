@@ -1832,7 +1832,8 @@ private:
  *
  * @return physical coordinates.
  */
-[[nodiscard]] constexpr static auto physical(LONG logical, LONG dpi) noexcept {
+[[nodiscard]] constexpr auto to_physical(const LONG logical,
+                                         const UINT dpi) noexcept {
   return std::lroundf(static_cast<float>(logical) * static_cast<float>(dpi) /
                       static_cast<float>(USER_DEFAULT_SCREEN_DPI));
 }
@@ -1843,8 +1844,23 @@ private:
  *
  * @return physical coordinates.
  */
-[[nodiscard]] constexpr auto physical(Size logical, LONG dpi) noexcept {
-  return Size(physical(logical.width(), dpi), physical(logical.height(), dpi));
+[[nodiscard]] constexpr auto to_physical(const Size &logical,
+                                         const UINT dpi) noexcept {
+  return Size(to_physical(logical.width(), dpi),
+              to_physical(logical.height(), dpi));
+}
+
+/**
+ * @brief Convert coordinates from logical with USER_DEFAULT_SCREEN_DPI to
+ *        physical for dpi.
+ *
+ * @return physical coordinates.
+ */
+constexpr void to_physical(RECT &logical_result, const UINT dpi) noexcept {
+  logical_result.left = to_physical(logical_result.left, dpi);
+  logical_result.top = to_physical(logical_result.top, dpi);
+  logical_result.right = to_physical(logical_result.right, dpi);
+  logical_result.bottom = to_physical(logical_result.bottom, dpi);
 }
 
 /**
@@ -1853,7 +1869,8 @@ private:
  *
  * @return logical coordinates.
  */
-[[nodiscard]] constexpr auto logical(LONG physical, LONG dpi) noexcept {
+[[nodiscard]] constexpr auto to_logical(const LONG physical,
+                                        const UINT dpi) noexcept {
   return std::lroundf(static_cast<float>(physical) *
                       static_cast<float>(USER_DEFAULT_SCREEN_DPI) /
                       static_cast<float>(dpi));
@@ -1865,8 +1882,23 @@ private:
  *
  * @return logical coordinates.
  */
-[[nodiscard]] constexpr auto logical(Size physical, LONG dpi) noexcept {
-  return Size(logical(physical.height(), dpi), logical(physical.width(), dpi));
+[[nodiscard]] constexpr auto to_logical(const Size &physical,
+                                        const UINT dpi) noexcept {
+  return Size(to_logical(physical.width(), dpi),
+              to_logical(physical.height(), dpi));
+}
+
+/**
+ * @brief Convert coordinates from physical with dpi to logical with
+ *        USER_DEFAULT_SCREEN_DPI.
+ *
+ * @return logical coordinates.
+ */
+constexpr void to_logical(RECT &physical_result, const UINT dpi) noexcept {
+  physical_result.left = to_logical(physical_result.left, dpi);
+  physical_result.top = to_logical(physical_result.top, dpi);
+  physical_result.right = to_logical(physical_result.right, dpi);
+  physical_result.bottom = to_logical(physical_result.bottom, dpi);
 }
 #endif
 
