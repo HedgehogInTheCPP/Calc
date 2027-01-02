@@ -9,6 +9,13 @@
 
 namespace GUI {
 
+#ifdef _DEBUG
+#include <cassert> // assert
+#define NORMALIZER_ASSUME(expr) assert(expr)
+#else
+#define NORMALIZER_ASSUME(expr) [[assume(expr)]]
+#endif
+
 /**
  * @class Normalizer
  * @brief Transforms Unicode mathematical notation into an ASCII-compatible
@@ -16,7 +23,7 @@ namespace GUI {
  *
  * This class handles normalization for preprocessing mathematical
  * expressions, converting selected Unicode mathematical notation to the
- * ASCII syntax expected by the calculator. It supports:
+ * ASCII syntax expected by the Calc. It supports:
  *
  *   - Mathematical constants and symbols: π → "pi", τ → "(2*pi)", φ/ϕ → "phi",
  *     ∞ → "inf", ℯ → "e", ⅇ → "e_atomic"
@@ -55,16 +62,16 @@ namespace GUI {
 #include <string>
 #include <string_view>
 
-const std::u16string_view view = u"½∜(7π÷2)";
+const std::u16string_view input = u"½∜(7π÷2)";
 
-std::string equation;
-equation.reserve(view.size() * 4);
+std::string result;
+equation.reserve(result.size() * 4);
 
-GUI::Normalizer<char16_t, std::size_t> normalizer(
-    view.data(), view.size(), equation);
+Normalizer to_ascii(input.data(), input.size(), result);
 
-if (normalizer.failed()) {
+if (result.size() != to_ascii.normalized()) {
     // Handle unsupported input or an incomplete expression.
+    auto failed_index = to_ascii.normalized();
 }
 
 // equation contains the normalized ASCII expression.
@@ -79,12 +86,12 @@ template <typename U, typename Length> class Normalizer {
   static_assert(std::is_integral_v<Length>, "Length must be integral");
   static_assert(std::is_unsigned_v<Length>, "Length must be unsigned");
 
-public:
   Normalizer() = delete;
   Normalizer(Normalizer const &) = delete;
   Normalizer &operator=(Normalizer const &) = delete;
   Normalizer(Normalizer &&) = delete;
 
+public:
   /**
    * @brief Constructs a Normalizer and performs the normalization.
    *
@@ -114,27 +121,9 @@ public:
    */
   constexpr explicit inline Normalizer(const U *__restrict const text,
                                        const Length length,
-                                       std::string &equasion)
-      : _length(length) {
-    equasion.resize_and_overwrite(equasion.capacity(),
-                                  Operation{_normalized, text, text + _length});
-  }
-
-  constexpr inline ~Normalizer() noexcept = default;
-
-  /**
-   * @brief Checks if normalization encountered an unsupported character.
-   *
-   * Returns true if the normalization process stopped before processing all
-   * input units, indicating an unsupported or invalid unit was encountered.
-   *
-   * @return true if normalization failed (incomplete), false if all input
-   *         was normalized.
-   *
-   * @see normalized()
-   */
-  [[nodiscard]] constexpr inline auto failed() const noexcept {
-    return _normalized != _length;
+                                       std::string &equasion) {
+    equasion.resize_and_overwrite(
+        equasion.capacity(), Normalizator{_normalized, text, text + length});
   }
 
   /**
@@ -148,13 +137,11 @@ public:
   }
 
 private:
-  /// Count of the UTF-16 input text units
-  [[no_unique_address]] const Length _length;
   /// Count of succesfully normalized UTF-16 input units
-  [[no_unique_address]] Length _normalized;
+  [[no_unique_address]] Length _normalized [[indeterminate]];
 
   /**
-   * @struct Operation
+   * @struct Normalizator
    * @brief Functor that performs the actual Unicode and ANSI normalization.
    *
    * This struct is the core normalization engine, implementing a state
@@ -178,29 +165,29 @@ private:
    * @note The operator() is designed for single-pass processing with no
    *       backtracking
    */
-  struct Operation {
+  struct Normalizator {
     using ParenthesisDepth = Length;
 
     /// Reference to counter of succesfully normalized input units
-    Length &_normalized;
+    [[no_unique_address]] Length &_normalized [[indeterminate]];
 
     /// UTF-16 input string pointer
-    const U *__restrict const _begin;
+    [[no_unique_address]] const U *__restrict const _begin;
 
     /// UTF-16 input end string pointer
-    const U *__restrict const _end;
+    [[no_unique_address]] const U *__restrict const _end;
 
     /// UTF-16 input current string pointer
-    const U *__restrict _input [[indeterminate]];
+    [[no_unique_address]] const U *__restrict _input [[indeterminate]];
 
     /// Output buffer pointer
-    char *__restrict _output [[indeterminate]];
+    [[no_unique_address]] char *__restrict _output [[indeterminate]];
 
     /// Tracks nesting depth of a superscript sequence
-    ParenthesisDepth _in_superscript = 0;
+    [[no_unique_address]] ParenthesisDepth _in_superscript = 0;
 
     /// Tracks nesting depth of implicit argument parentheses
-    ParenthesisDepth _in_implicit_argument = 0;
+    [[no_unique_address]] ParenthesisDepth _in_implicit_argument = 0;
 
     /**
      * @brief Normalization functor - the main processing engine.
@@ -262,38 +249,23 @@ private:
     [[nodiscard]] constexpr inline auto operator()(char *__restrict buffer,
                                                    const size_t size) noexcept {
 
-      [[assume(buffer != nullptr && _begin != nullptr &&
-               _end != nullptr)]]; // all valid pointers
-      [[assume(_begin <= _end)]];  // valid input range
+      NORMALIZER_ASSUME(buffer != nullptr && _begin != nullptr &&
+                        _end != nullptr); // all valid pointers
+      NORMALIZER_ASSUME(_begin < _end);   // valid input range
+
       _input = _begin;
       _output = buffer;
-
-      if (is_valid_input()) {
-        if (!is_fast_processing_printable_ascii()) {
+      if (!invalid_input()) [[likely]] {
+        if (!fast_processing()) {
           full_processing();
         }
       }
 
-      [[assume(_output >= buffer &&
-               _output < buffer + size)]]; // valid output range
+      NORMALIZER_ASSUME(_output >= buffer &&
+                        _output < buffer + size); // valid output range
 
       _normalized = static_cast<Length>(_input - _begin);
       return static_cast<size_t>(_output - buffer);
-    }
-
-    /**
-     * @brief Checks if the current input is valid.
-     *
-     * An input is considered valid if it is not empty and does not start with a
-     * superscript character or the DECIMAL EXPONENT SYMBOL.
-     *
-     * @return true if the input is valid.
-     */
-    [[nodiscard]] inline constexpr bool is_valid_input() const noexcept {
-      return !(_begin == _end || // Empty input.
-               _input[0] ==
-                   0x23E8 ||      // First unit is ⏨ DECIMAL EXPONENT SYMBOL.
-               is_superscript()); // First unit is superscript.
     }
 
     /**
@@ -314,57 +286,134 @@ private:
      * Example: append(output, "pi") copies 2 bytes and returns output + 2.
      */
     template <uint8_t N>
-    [[nodiscard]] inline static constexpr char *
+    [[nodiscard]] inline static constexpr auto
     append(char *__restrict output, const char (&str)[N]) noexcept {
       std::memcpy(output, str, N - 1);
       return output + N - 1;
     }
 
     /**
-     * @brief Classifies supported superscript units.
+     * @brief Checks if the input is invalid.
      *
-     * Recognized units are explicitly listed in the implementation.
-     * Unassigned and conditionally unsupported code points are excluded.
+     * An input is considered invalid if it start with a superscript character
+     * or the ⏨ DECIMAL EXPONENT SYMBOL.
      *
-     * @return true if current input unit is a supported superscript character.
+     * @return true if the input is invalid.
      */
-    [[nodiscard]] inline constexpr bool is_superscript() const noexcept {
+    [[nodiscard]] inline constexpr auto invalid_input() const noexcept {
+      return _input[0] == 0x23E8 || // First unit is ⏨ DECIMAL EXPONENT SYMBOL.
+             superscript();         // First unit is superscript.
+    }
+
+    /**
+     * @brief Checks if the current input units can be processed quickly.
+     *
+     * @return true if all input units processed. false otherwise.
+     */
+    [[nodiscard]] inline constexpr auto fast_processing() noexcept {
+      do {
+        if (!process_printable_ascii()) {
+          // Needs Unicode processing
+          return false;
+        }
+      } while (++_input != _end);
+      // All input done.
+      return true;
+    }
+
+    /**
+     * @brief Classifies printable ASCII units.
+     *
+     * ASCII range 0x20-0x7E that can pass through unchanged.
+     *
+     * @return true if current input unit is a printable ASCII character.
+     */
+    [[nodiscard]] inline constexpr auto process_printable_ascii() noexcept {
       auto c = _input[0];
-      return (c == 0xB2 ||   // ² SUPERSCRIPT TWO
-              c == 0xB3 ||   // ³ SUPERSCRIPT THREE
-              c == 0xB9 ||   // ¹ SUPERSCRIPT ONE
-              c == 0x2070 || // ⁰ SUPERSCRIPT ZERO
-#ifdef CALC_TEST_EQUATION_SOLVER
-              c == 0x2071 || // ⁱ SUPERSCRIPT LATIN SMALL LETTER I
-#endif
-              // case 0x2072: // not assigned.
-              // case 0x2073: // not assigned.
-              c >= 0x2074 && c <= 0x207B || // ⁴-⁹⁺⁻
-#ifdef CALC_USED_EQUALS_OPERATORS
-              c == 0x207C || // ⁼ SUPERSCRIPT EQUALS SIGN
-#endif
-              c == 0x207D || // ⁽ SUPERSCRIPT LEFT PARENTHESIS
-              c == 0x207E    // ⁾ SUPERSCRIPT RIGHT PARENTHESIS
-#ifdef CALC_TEST_EQUATION_SOLVER
-              || c == 0x207F // ⁿ SUPERSCRIPT LATIN SMALL LETTER N
-#endif
-      );
+      if (c >= 0x20 /* */ && c <= 0x7E /*~*/) {
+        *_output++ = static_cast<char>(c);
+        return true;
+      } else {
+        return false;
+      }
+    }
+
+    /**
+     * @brief Processes consecutive separator units and replaces them with a
+     *        single ASCII space.
+     *
+     * Advances the input pointer past all consecutive separator units and
+     * writes a single ASCII space to the output buffer. If the end of input
+     * is reached, returns false to indicate no more processing can be done.
+     *
+     * @return false if more input remains after processing separators,
+     *         true if end of input is reached.
+     */
+    [[nodiscard]] inline constexpr auto process_separators() noexcept {
+      auto added = false;
+      while (separator()) {
+        if (++_input == _end) {
+          return true; // End of input reached after separators.
+        }
+        if (!added) {
+          added = true;
+          *_output++ = ' ';
+        }
+      }
+      return false; // More input remains after processing separators.
+    }
+
+    /**
+     * @brief Processes the entire input string character-by-character,
+     *        performing Unicode-to-ASCII conversions and state machine
+     *        management.
+     */
+    inline constexpr void full_processing() noexcept {
+      for (; _input != _end; ++_input) {
+        if (!process_superscript()) {
+          // Unbalanced superscript parenthesis - abort processing.
+          [[unlikely]] return;
+        }
+        process_implicit_argument();
+        if (process_separators()) {
+          // Last input unit is a separator.
+          break;
+        }
+        if (!process_printable_ascii() && !process_fullwidth() &&
+            !process_subscript() && !process_others()) {
+          // Unknown input unit - abort processing.
+          [[unlikely]] return;
+        }
+      }
+
+      // Finalize state machines:
+
+      if (!process_superscript()) {
+        // Unbalanced superscript parenthesis - abort processing.
+        [[unlikely]] return;
+      }
+
+      if (_in_implicit_argument) {
+        finalize_implicit_argument();
+      }
+
+      // All input processed successfully.
+      return;
     }
 
     /**
      * @brief Classifies whitespace and separator units.
      *
      * Includes:
-     *   - ASCII control: tab, newline, etc
-     *   - ASCII space
+     *   - ASCII separators: space, tab, newline, etc
      *   - ANSI non-breaking space
      *   - Unicode: general punctuation and fullwidth space
      *
      * @return true if current input unit is a separator/whitespace unit.
      */
-    [[nodiscard]] inline constexpr bool is_separator() const noexcept {
+    [[nodiscard]] inline constexpr auto separator() const noexcept {
       auto c = _input[0];
-      return (c >= U('\t') && c <= U('\r') || // ASCII control characters
+      return (c >= U('\t') && c <= U('\r') || // ASCII separator characters
               c == U(' ') ||                  // ASCII space
               c == 0xA0 ||                    // ANSI NO-BREAK SPACE
               c >= 0x2000 && c <= 0x200A ||   // EN QUAD through HAIR SPACE
@@ -377,24 +426,21 @@ private:
     }
 
     /**
-     * @brief Processes consecutive separator units and replaces them with a
-     *        single ASCII space.
+     * @brief Classifies supported superscript units.
      *
-     * Advances the input pointer past all consecutive separator units and
-     * writes a single ASCII space to the output buffer. If the end of input
-     * is reached, returns false to indicate no more processing can be done.
+     * Recognized units are explicitly listed in the implementation.
+     * Unassigned and conditionally unsupported code points are excluded.
      *
-     * @return true if more input remains after processing separators,
-     *         false if end of input is reached.
+     * @return true if current input unit is a supported superscript
+     * character.
      */
-    [[nodiscard]] inline constexpr bool process_separator() noexcept {
-      while (is_separator()) {
-        *_output++ = ' ';
-        if (++_input == _end) {
-          return false; // End of input reached after separators.
-        }
-      }
-      return true; // More input remains after processing separators.
+    [[nodiscard]] inline constexpr auto superscript() const noexcept {
+      auto c = _input[0];
+      return (c == 0xB2 ||               // ² SUPERSCRIPT TWO
+              c == 0xB3 ||               // ³ SUPERSCRIPT THREE
+              c == 0xB9 ||               // ¹ SUPERSCRIPT ONE
+              c >= 0x2070 && c <= 0x207F // Unicode superscript
+      );
     }
 
     /**
@@ -407,18 +453,19 @@ private:
      *
      * @return true if current input unit start an implicit argument.
      */
-    [[nodiscard]] inline constexpr bool is_implicit_function() const noexcept {
+    [[nodiscard]] inline constexpr auto implicit_function() const noexcept {
       auto c = _input[0];
-      return (c == 0x221A || // √
-              c == 0x23B7 || // ⎷
-              c == 0x221B || // ∛
-              c == 0x221C || // ∜
-              c == 0x33D1 || // ㏑
-              c == 0x33D2    // ㏒
+      return (
 #ifdef CALC_USED_EQUALS_OPERATORS
-              || c == 0x00B1 || // ±
-              c == 0x2213       // ∓
+          c == 0xB1 ||   // ±
+          c == 0x2213 || // ∓
 #endif
+          c == 0x221A || // √
+          c == 0x221B || // ∛
+          c == 0x221C || // ∜
+          c == 0x23B7 || // ⎷
+          c == 0x33D1 || // ㏑
+          c == 0x33D2    // ㏒
       );
     }
 
@@ -429,7 +476,7 @@ private:
      *
      * @return true if current input unit is an unary minus sign.
      */
-    [[nodiscard]] inline constexpr bool is_unary_minus_sign() const noexcept {
+    [[nodiscard]] inline constexpr auto unary_minus_sign() const noexcept {
       auto c = _input[0];
       return (c == U('-') || // ASCII
               c == 0x208B || // SUBSCRIPT MINUS
@@ -447,7 +494,7 @@ private:
      *
      * @return true if current input unit is an operator.
      */
-    [[nodiscard]] inline constexpr bool is_operator() const noexcept {
+    [[nodiscard]] inline constexpr auto unary_operator() const noexcept {
       auto c = _input[0];
       return (c == U('+') || c == U('*') ||          // ASCII
               c == U('/') || c == U(',') ||          // ASCII
@@ -457,12 +504,11 @@ private:
               c == 0x2062 ||                         // INVISIBLE TIMES
               c == 0x2064 ||                         // INVISIBLE PLUS
               c == 0x208A ||                         // SUBSCRIPT PLUS
-              (c >= 0x2200 && c <= 0x2219 &&         // Unicode before roots
-               c != 0x2212) ||                       // MINUS SIGN
+              (c >= 0x2200 && c <= 0x2219) ||        // Unicode before roots
               (c >= 0x221F && c <= 0x22FF) ||        // Unicode after roots
               c == 0xFE62 ||                         // SMALL PLUS
               c == 0xFF0B ||                         // FULLWIDTH PLUS
-              is_unary_minus_sign());
+              unary_minus_sign());
     }
 
     /**
@@ -472,7 +518,7 @@ private:
      *
      * @return true if current input unit is a left parenthesis.
      */
-    [[nodiscard]] inline constexpr bool is_left_parenthesis() const noexcept {
+    [[nodiscard]] inline constexpr auto left_parenthesis() const noexcept {
       auto c = _input[0];
       return (c == U('(') || // ASCII
               c == 0x208D || // U+208D ₍ SUBSCRIPT LEFT PARENTHESIS
@@ -488,7 +534,7 @@ private:
      *
      * @return true if current input unit is a right parenthesis.
      */
-    [[nodiscard]] inline constexpr bool is_right_parenthesis() const noexcept {
+    [[nodiscard]] inline constexpr auto right_parenthesis() const noexcept {
       auto c = _input[0];
       return (c == U(')') || // ASCII
               c == 0x208E || // U+208E ₎ SUBSCRIPT RIGHT PARENTHESIS
@@ -502,41 +548,8 @@ private:
      *
      * @return true if current input unit is a parenthesis.
      */
-    [[nodiscard]] inline constexpr bool is_parenthesis() const noexcept {
-      return is_left_parenthesis() || is_right_parenthesis();
-    }
-
-    /**
-     * @brief Classifies printable ASCII units.
-     *
-     * ASCII range 0x20-0x7E (' ' through '~') that can pass through unchanged.
-     *
-     * @return true if current input unit is a printable ASCII character.
-     */
-    [[nodiscard]] inline constexpr bool process_printable_ascii() noexcept {
-      auto c = _input[0];
-      if (c >= 0x20 && c <= 0x7E) {
-        *_output++ = static_cast<char>(c);
-        return true;
-      }
-      return false;
-    }
-
-    /**
-     * @brief Checks if the current input units can be processed quickly as
-     *        printable ASCII characters.
-     *
-     * @return true if all current input units are printable ASCII characters.
-     */
-    [[nodiscard]] inline constexpr bool
-    is_fast_processing_printable_ascii() noexcept {
-      do {
-        if (!process_printable_ascii()) {
-          return false;
-        }
-      } while (++_input != _end);
-
-      return true;
+    [[nodiscard]] inline constexpr auto parenthesis() const noexcept {
+      return left_parenthesis() || right_parenthesis();
     }
 
     /**
@@ -545,39 +558,32 @@ private:
      *
      * @return false if the input has reached the end.
      */
-    [[nodiscard]] inline constexpr bool start_implicit_argument() noexcept {
-      if (_input + 1 == _end) [[unlikely]] {
-        return false;
+    [[nodiscard]] inline constexpr auto start_implicit_argument() noexcept {
+      if (++_input == _end) {
+        --_input;
+        [[unlikely]] return false;
       }
-
-      ++_input;
-      if (is_left_parenthesis()) {
-        if (_input + 1 == _end) [[unlikely]] {
-          return false;
+      if (left_parenthesis()) {
+        if (++_input == _end) {
+          --_input;
+          [[unlikely]] return false;
         }
       } else {
-        --_input;
         ++_in_implicit_argument;
       }
       *_output++ = '(';
-
-      ++_input;
-      if (is_unary_minus_sign()) {
-        if (_input + 1 == _end) [[unlikely]] {
-          return false;
+      if (unary_minus_sign()) {
+        if (++_input == _end) {
+          --_input;
+          [[unlikely]] return false;
         }
         *_output++ = '-';
-      } else {
-        --_input;
       }
-
-      ++_input;
-      if (is_implicit_function()) {
+      if (implicit_function()) {
         return false;
       } else {
         --_input;
       }
-
       return true;
     }
 
@@ -588,8 +594,8 @@ private:
      * @return true if the current input unit is a separator, operator,
      *         or left parenthesis.
      */
-    [[nodiscard]] inline constexpr bool is_implicit_argument_end() noexcept {
-      return is_separator() || is_operator() || is_left_parenthesis();
+    [[nodiscard]] inline constexpr auto implicit_argument_end() noexcept {
+      return separator() || unary_operator() || left_parenthesis();
     }
 
     /**
@@ -605,7 +611,7 @@ private:
     /// @brief Processes an implicit argument if currently in that state.
     inline constexpr void process_implicit_argument() noexcept {
       if (_in_implicit_argument) {
-        if (is_implicit_argument_end()) {
+        if (implicit_argument_end()) {
           finalize_implicit_argument();
         }
       }
@@ -615,7 +621,6 @@ private:
     inline constexpr void start_superscript() noexcept {
       if (!_in_superscript) {
         ++_in_superscript;
-
         _output = append(_output, "^(");
       }
     }
@@ -625,8 +630,8 @@ private:
      *
      * @return true if the current input unit is not part of a superscript.
      */
-    [[nodiscard]] inline constexpr bool is_superscript_end() noexcept {
-      return !is_superscript();
+    [[nodiscard]] inline constexpr auto superscript_end() noexcept {
+      return !superscript();
     }
 
     /**
@@ -635,13 +640,12 @@ private:
      * @return false if the current input unit marks the end of a superscript
      *         and superscript parenthesis is not balanced.
      */
-    [[nodiscard]] inline constexpr bool process_superscript() noexcept {
+    [[nodiscard]] inline constexpr auto process_superscript() noexcept {
       if (_in_superscript) {
-        if (is_superscript_end()) {
-          if (--_in_superscript) [[unlikely]] {
-            return false;
+        if (superscript_end()) {
+          if (--_in_superscript) {
+            [[unlikely]] return false;
           }
-
           *_output++ = ')';
         }
       }
@@ -652,56 +656,38 @@ private:
      * @brief Processes implicit argument for ⏨ DECIMAL EXPONENT SYMBOL and
      *        inserts an opening parenthesis if needed.
      *
-     * @return false if the _begin starts from ⏨ DECIMAL EXPONENT SYMBOL or
-     *         the input has reached the end.
+     * @return false the input has reached the end.
      */
-    [[nodiscard]] inline constexpr bool
+    [[nodiscard]] inline constexpr auto
     start_decimal_exponent_implicit_argument() noexcept {
-      if (++_input == _end) [[unlikely]] {
+      if (++_input == _end) {
         --_input;
-        return false;
+        [[unlikely]] return false;
       }
-
       _output = append(_output, "*10");
-
-      if (is_superscript()) {
+      if (superscript_end()) {
         --_input;
+        *_output++ = '^';
+        return start_implicit_argument();
       } else {
         --_input;
-
-        *_output++ = '^';
-
-        return start_implicit_argument();
+        return true;
       }
-
-      return true;
     }
 
     /**
-     * @brief Processes subscript digits (₀-₉) and
-     *        maps them to ASCII digits (0-9).
+     * @brief Processes subscript digits (₀-₉) and maps them to ASCII, and
+     *        subscript letters (ₐₑₒₓₔₕₖₗₘₙₚₛₜ) via lookup table
      *
-     * @return true if the current input unit is a subscript digit.
+     * @return true if the current input unit is a subscript.
      */
-    [[nodiscard]] inline constexpr bool process_subscript_digits() noexcept {
+    [[nodiscard]] inline constexpr auto process_subscript() noexcept {
       auto c = _input[0];
       if (c >= 0x2080 && c <= 0x2089) {
         *_output++ = static_cast<char>(c - 0x2050);
         return true;
-      } else {
-        return false;
       }
-    }
-
-    /**
-     * @brief Processes subscript letters (ₐₑₒₓₔₕₖₗₘₙₚₛₜ) via lookup table
-     *
-     * @return true if the current input unit is a subscript letter.
-     */
-    [[nodiscard]] inline constexpr bool process_subscript_letters() noexcept {
-      auto c = _input[0];
-      if (c >= 0x2090 && c <= 0x209C &&
-          c != 0x2094 /* ₔ LATIN SUBSCRIPT SMALL LETTER SCHWA */) {
+      if (c >= 0x2090 && c <= 0x209C) {
         *_output++ = "aeox?hklmnpst"[c - 0x2090];
         return true;
       } else {
@@ -714,7 +700,7 @@ private:
      *
      * @return true if the current input unit is a fullwidth form.
      */
-    [[nodiscard]] inline constexpr bool process_fullwidth_forms() noexcept {
+    [[nodiscard]] inline constexpr auto process_fullwidth() noexcept {
       auto c = _input[0];
       if (c >= 0xFF01 && c <= 0xFF5E) {
         *_output++ = static_cast<char>(c - 0xFEE0);
@@ -730,9 +716,9 @@ private:
      * @return true if the current input unit is processed,
      *         false if is unit unsupported.
      */
-    [[nodiscard]] inline constexpr bool process_all_other() noexcept {
+    [[nodiscard]] inline constexpr auto process_others() noexcept {
       switch (_input[0]) {
-      // Operators - ANSI and Unicode (Small and Subscripts)
+      // Operators - ANSI and Unicode
 
       // Plus sign variants
       case 0x2064: // ⁤ INVISIBLE PLUS
@@ -971,11 +957,6 @@ private:
         _output = append(_output, "epsilon");
         break;
 
-#define START_IMPLICIT_ARGUMENT                                                \
-  if (!start_implicit_argument()) {                                            \
-    [[unlikely]] return false;                                                 \
-  }
-
       // Special case: it's not superscript nor function, but it start an
       // implicit argument for the decimal exponent
       case 0x23E8: // ⏨ DECIMAL EXPONENT SYMBOL
@@ -983,14 +964,24 @@ private:
           [[unlikely]] return false;
         }
         break;
+
+#define START_IMPLICIT_ARGUMENT                                                \
+  if (!start_implicit_argument()) {                                            \
+    [[unlikely]] return false;                                                 \
+  }
+
 #ifdef CALC_USED_EQUALS_OPERATORS
         // TODO: do we need function to handle this?
-      case 0xB1:   // ± PLUS-MINUS SIGN
-      case 0x2213: // ∓ MINUS-OR-PLUS SIGN
+      case 0xB1: // ± PLUS-MINUS SIGN
         append("PM");
         START_IMPLICIT_ARGUMENT
         break;
+      case 0x2213: // ∓ MINUS-OR-PLUS SIGN
+        append("MP");
+        START_IMPLICIT_ARGUMENT
+        break;
 #endif
+
       // Unicode mathematical function symbols
       case 0x221A: // √ SQUARE ROOT
       case 0x23B7: // ⎷ RADICAL SYMBOL BOTTOM
@@ -1159,49 +1150,6 @@ private:
         [[unlikely]] return false;
       }
       return true;
-    }
-
-    /**
-     * @brief Processes the entire input string character-by-character,
-     *        performing Unicode-to-ASCII conversions and state machine
-     *        management.
-     */
-    inline constexpr void full_processing() noexcept {
-      for (; _input != _end; ++_input) {
-        //
-        if (!process_superscript()) {
-          // Unbalanced superscript parenthesis.
-          [[unlikely]] return;
-        }
-        //
-        process_implicit_argument();
-        //
-        if (!process_separator()) {
-          // Last input unit is a separator and all input processed
-          // successfully.
-          return;
-        }
-        //
-        if (process_printable_ascii() || process_fullwidth_forms() ||
-            process_subscript_digits() || process_subscript_letters() ||
-            process_all_other()) [[likely]] {
-          continue;
-        } else {
-          // Unknown input unit - abort processing.
-          [[unlikely]] return;
-        }
-      }
-
-      // Finalize state machines:
-      if (!process_superscript()) {
-        // Unbalanced superscript parenthesis.
-        [[unlikely]] return;
-      }
-      if (_in_implicit_argument) {
-        finalize_implicit_argument();
-      }
-      // All input processed successfully.
-      return;
     }
   };
 };

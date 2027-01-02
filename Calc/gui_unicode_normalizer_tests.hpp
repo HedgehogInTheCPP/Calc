@@ -16,7 +16,7 @@ namespace GUI {
  * contains:
  *   - input: UTF-8 encoded source text.
  *   - output: expected normalized ASCII text.
- *   - failed: expected Normalizer::failed() result.
+ *   - failed: true if test should fail.
  *
  * @see std::string_view
  */
@@ -42,43 +42,22 @@ struct NormalizerTest {
  * @see Normalizer, NormalizerTest, gui_tests(), std::to_array
  */
 constinit static auto normalizer_tests = std::to_array<NormalizerTest>({
-    {// ASCII and ANSI separators
-     "\t\n\v\f\r \xC2\xA0", "       ", false},
+    // clang-format off
 
-    {// Unicode separators
+    // Separators
+    {"\t\n\v\f\r \xC2\xA0"
      "\xE2\x80\x80\xE2\x80\x81\xE2\x80\x82\xE2\x80\x83\xE2\x80\x84"
      "\xE2\x80\x85\xE2\x80\x86\xE2\x80\x87\xE2\x80\x88\xE2\x80\x89"
      "\xE2\x80\x8A",
-     "     "
-     "     "
-     " ",
-     false},
+     " ", false},
 
-    // clang-format off
-    {// Fullwidth forms
-     "ＡＢＣＸＹＺａｂｃｘｙｚ０１２３４５６７８９＋－＊／（）＝＜＞＠＃％＆"
-     "！＂＃＄％＆＇（）＊＋，－．／０１２３４５６７８９：；＜＝＞？＠"
-     "ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ［＼］＾＿｀"
-     "ａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ｛｜｝～"
-     "！＂＃＄％＆＇（）＊＋，－．／"
-     "０１２３４５６７８９：；＜＝＞？＠"
-     "ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ"
-     "ａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ"
-     "［＼］＾＿｀｛｜｝～",
-     "ABCXYZabcxyz0123456789+-*/()=<>@#%&"
-     "!\"#$%&'()*+,-./0123456789:;<=>?@"
-     "ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`"
-     "abcdefghijklmnopqrstuvwxyz{|}~"
-     "!\"#$%&'()*+,-./"
-     "0123456789:;<=>?@"
-     "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-     "abcdefghijklmnopqrstuvwxyz"
-     "[\\]^_`{|}~",
-     false},
-    // clang-format on
+    // Fullwidth forms
+    {
+     "ＡＢＣＸＹＺａｂｃｘｙｚ０１２３４５６７８９＋－＊／（）＝＜＞＠＃％＆！＂＃＄％＆＇（）＊＋，－．／０１２３４５６７８９：；＜＝＞？＠ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ［＼］＾＿｀ａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ｛｜｝～！＂＃＄％＆＇（）＊＋，－．／０１２３４５６７８９：；＜＝＞？＠ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ［＼］＾＿｀｛｜｝～",
+     "ABCXYZabcxyz0123456789+-*/()=<>@#%&!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz[\\]^_`{|}~", false},
 
-    {// Operators, parentheses and punctuation
-     "₊﹢₋−﹣⁎∗⋅﹡⁄∕·×÷()₍₎﹙﹚﹐﹒+-*/", "++---****//**/()()(),.+-*/", false},
+    // Operators, parentheses and punctuation
+    {"₊﹢₋−﹣⁎∗⋅﹡⁄∕·×÷()₍₎﹙﹚﹐﹒+-*/", "++---****//**/()()(),.+-*/", false},
     {"2"
      "\xE2\x81\xA2" // U+2062
      "3",
@@ -107,24 +86,20 @@ constinit static auto normalizer_tests = std::to_array<NormalizerTest>({
     {"90°", "90*pi/180", false},
     {"45°+π", "45*pi/180+pi", false},
     {"√90°", "sqrt(90*pi/180)", false},
+    {"√90° ", "sqrt(90*pi/180)", false},
 
-    {// Fractions
-     "¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞⅟↉3⅟₉",
+    // Fractions
+    {"¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞⅟↉3⅟₉",
      // Does we need additional logic here? This logic can be apply or not?
      "1/41/23/41/71/91/101/32/31/52/53/54/51/65/61/83/85/87/81/0/331/9", false},
 
-    {// ASCII pass-through
-     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-     "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
-     // separator boundaries needs to be converted to theASCII space
-     "  abc\tdef\nxyz ",
-     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-     "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
-     "  abc def xyz ",
+    // Printable ASCII pass-through
+    {"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~",
+     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~",
      false},
 
-    {// Mathematical and physical constants and Greek letters.
-     "Ɛ π ℇ τ ℎ ℏ φ ϕ ⅇ Γ α ζ μ µ "
+    // Mathematical and physical constants and Greek letters.
+    {"Ɛ π ℇ τ ℎ ℏ φ ϕ ⅇ Γ α ζ μ µ "
      "σ ϐ ∞ ℯ Γ γ α ζ μ µ σ ε β "
      "ϐ ∞ Γ α ζ μ µ σ ε "
      // Last symbol Ƶ is intentionally unsupported after "ℯ ℇ "
@@ -139,6 +114,7 @@ constinit static auto normalizer_tests = std::to_array<NormalizerTest>({
     {"√x", "sqrt(x)", false},
     {"∛x", "cbrt(x)", false},
     {"∜x", "qdrt(x)", false},
+    {"∜x ", "qdrt(x)", false},
     {"√(x)", "sqrt(x)", false},
     {"∛(x)", "cbrt(x)", false},
     {"∜(x)", "qdrt(x)", false},
@@ -154,7 +130,7 @@ constinit static auto normalizer_tests = std::to_array<NormalizerTest>({
     {"∛∜x", "cbrt(", true},
     {"㏑x", "ln(x)", false},
     {"㏒x", "log(x)", false},
-    {"㏑x+㏒y", "ln(x)+log(y)", false},
+    {"㏑x+㏒y ", "ln(x)+log(y)", false},
     {"√x²", "sqrt(x^(2))", false},
 
     // Nested implicit functions and explicit argument boundaries
@@ -185,6 +161,7 @@ constinit static auto normalizer_tests = std::to_array<NormalizerTest>({
     {"⏨+3", "", true},
     {"⏨³⁴", "", true},
     {"1⏨3", "1*10^(3)", false},
+    {"1⏨3 ", "1*10^(3)", false},
     {"1⏨+3", "1*10^()+3", false}, // it's ok
     {"1⏨−3", "1*10^(-3)", false},
     {"1⏨₉", "1*10^(9)", false},
@@ -202,6 +179,7 @@ constinit static auto normalizer_tests = std::to_array<NormalizerTest>({
     {"2⏨−³", "2*10^(-^(3))", false}, // it's ok
     {"x²³+1", "x^(23)+1", false},
     {"x²³y⁴⁵", "x^(23)y^(45)", false},
+    {"x²³y⁴⁵ ", "x^(23)y^(45)", false},
     {"²x³", "", true},
     {"2⏨⁻³", "2*10^(-3)", false},
     {"2⏨₋³", "2*10^(-^(3))", false}, // it's ok
@@ -231,7 +209,7 @@ constinit static auto normalizer_tests = std::to_array<NormalizerTest>({
     {"₊₋₍₎", "+-()", false},
 
     // Superscripts: individual characters
-    {"x⁰", "x^(0)", false},
+    {"x⁰", "x^(0)", false}, 
     {"x¹", "x^(1)", false},
     {"x²", "x^(2)", false},
     {"x³", "x^(3)", false},
@@ -243,7 +221,7 @@ constinit static auto normalizer_tests = std::to_array<NormalizerTest>({
     {"x⁹", "x^(9)", false},
 
 #ifdef CALC_TEST_EQUATION_SOLVER
-    {"xⁱ", "x^(i)", false},
+    {"xⁱ", "x^(i)", false}, 
     {"xⁿ", "x^(n)", false},
 #endif
 
@@ -352,21 +330,18 @@ constinit static auto normalizer_tests = std::to_array<NormalizerTest>({
     {"﹣９﹒０９", "-9.09", false},
     {"﹣₉﹒₀₉⏨₉", "-9.09*10^(9)", false},
     {"½∜(7π÷2)", "1/2qdrt(7pi/2)", false},
-    {"½∜(7π÷3)R☉×c * (⅒+⅟₉)⏨₉  +ℯ⁶",
-     "1/2qdrt(7pi/3)R_sun*c * (1/10+1/9)*10^(9)  +e^(6)", false},
-    {"⅜∛176 + R☉(7π÷3⏨⁵)c * (⅟₁₇₉ + ⅞)⏨₇ + R⛢(7π÷3⏨⁵)c",
-     "3/8cbrt(176) + R_sun(7pi/3*10^(5))c * (1/179 + 7/8)*10^(7) + "
-     "R_uranus(7pi/3*10^(5))c",
-     false},
+    {"½∜(7π÷3)R☉×c * (⅒+⅟₉)⏨₉  +ℯ⁶", "1/2qdrt(7pi/3)R_sun*c * (1/10+1/9)*10^(9) +e^(6)", false},
+    {"⅜∛176 + R☉(7π÷3⏨⁵)c * (⅟₁₇₉ + ⅞)⏨₇ + R⛢(7π÷3⏨⁵)c", "3/8cbrt(176) + R_sun(7pi/3*10^(5))c * (1/179 + 7/8)*10^(7) + R_uranus(7pi/3*10^(5))c", false},
     {"12³×(231² - 1)³ + 744 - 0.00000000000075",
      "12^(3)*(231^(2) - 1)^(3) + 744 - 0.00000000000075", false},
+
+    // ₔ U+2094 is replaced by ? because no ASCII symbol for it exist
+    {"ₔ", "?", false},
+    {"abcₔdef", "abc?def", false},
 
     // Normalization must stop at the first unsupported UTF-16 code unit
     {"A😀B", "A", true},
     {"abc©def", "abc", true},
-    // U+2094 is explicitly excluded from the subscript-letter lookup
-    {"ₔ", "", true},
-    {"abcₔdef", "abc", true},
 
     {"|—J│Оa╓Чn", "|", true},
 #ifndef CALC_USED_EQUALS_OPERATORS
@@ -394,14 +369,14 @@ constinit static auto normalizer_tests = std::to_array<NormalizerTest>({
 #ifdef CALC_USED_EQUALS_OPERATORS
     {"±", "PM", true},
     {"±1", "PM(1)", false},
-    {"∓1", "PM(1)", false},
+    {"±1 ", "PM(1)", false},
+    {"∓1", "MP(1)", false},
 #else
     {"±", "", true},
 #endif
 
 #ifndef CALC_TEST_EQUATION_SOLVER
-    {"xⁱ", "x", true},
-    {"xⁿ", "x", true},
+    {"xⁱ", "x", true}, {"xⁿ", "x", true},
 #endif
 #ifdef CALC_USED_EQUALS_OPERATORS
     // blocks?
@@ -413,6 +388,8 @@ constinit static auto normalizer_tests = std::to_array<NormalizerTest>({
     {"{x=((−b ± √(b²−4⋅a⋅c))⁄(2a))π}", "{x=((-b ? sqrt(b^(2)-4*a*c))/(2a))pi}",
      false},
 #endif
+
+// clang-format on
 });
 
 } // namespace GUI
