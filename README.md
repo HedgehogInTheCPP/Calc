@@ -1,4 +1,5 @@
-# Calc
+# Calc HedgehogInTheCPP
+
 [![CMake](https://github.com/HedgehogInTheCPP/calc/actions/workflows/cmake.yml/badge.svg)](https://github.com/HedgehogInTheCPP/calc/actions/workflows/cmake.yml) [![Release](https://github.com/HedgehogInTheCPP/calc/actions/workflows/release.yml/badge.svg)](https://github.com/HedgehogInTheCPP/calc/actions/workflows/release.yml) [![CodeFactor](https://www.codefactor.io/repository/github/HedgehogInTheCPP/calc/badge)](https://www.codefactor.io/repository/github/HedgehogInTheCPP/calc)
 
 Please give a star to this repo! 
@@ -8,16 +9,16 @@ The home of Calc is still here:
 http://studio2000.xyz/txt/calc.shtml
 
 This project uses libraries: 
-* [fmt](https://github.com/fmtlib/fmt) - printing 
-* [zmij](https://github.com/vitaut/zmij) - printing 64 bit float (as a fmt part)
-* [my fork of fast_float](https://github.com/HedgehogInTheCPP/fast_float) - reading 64 bit float
-* GUI for this project is a small Dialog Based Application for Win32 API (HE_GUI_FRAMEWORK)
+* [fmtlib](https://github.com/fmtlib/fmt) - printing text, issues and oher data, including tests (also use Zmij internally but without full Zmij API).
+* [zmij](https://github.com/vitaut/zmij) - printing 64 bit float: the result.
+* [my fork of fast_float](https://github.com/HedgehogInTheCPP/fast_float) - reading 64 bit float from user input.
+* GUI for this project is a small Dialog Based Application for Win32 API (HE_GUI_FRAMEWORK).
 
 ## DONE
+
 * Correct native Windows builds available in release page.
 * Correct native Linux builds available in release page (see TODO).
-
- do additional steps to make the application cross-platform.
+* Additional steps to make the application cross-platform.
 
 ## TODO
 
