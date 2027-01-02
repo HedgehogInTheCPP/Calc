@@ -18,19 +18,55 @@ static_assert(__cplusplus >= 202302L,
 
 //---------------------------------------------------------------------------
 
-#include <cassert> // assert
 #include <cstdint> // types
 #ifdef _WIN32
-#include <array>    // Layout
-#include <optional> // RegRead
-#include <string>   // Edit, EditView
+#include <array>      // Layout
+#include <functional> // for wide_char_to_multi_byte and multi_byte_to_wide_char
+#include <optional>   // RegRead
+#include <string>     // Edit, EditView
 #else
-// TODO: add Qt headers here?
+// TODO: add Qt related headers here
 #endif
 
 namespace GUI {
 
 #ifdef _WIN32
+
+//---------------------------------------------------------------------------
+#ifdef _DEBUG
+#include <cassert> // assert
+#define HE_GUI_FRAMEWORK_ASSUME(expr) assert(expr)
+#else
+#define HE_GUI_FRAMEWORK_ASSUME(expr) [[assume(expr)]]
+#endif
+//---------------------------------------------------------------------------
+#ifdef _DEBUG
+#define _CRTDBG_MAP_ALLOC
+#include <crtdbg.h>
+
+/**
+ * @brief Enable CRT debug leak detection in debug builds so leaking allocations
+ *        are reported with call stacks at process exit. This mirrors the usual
+ *        pattern of calling _CrtSetDbgFlag and _CrtSetReportMode early in
+ *        startup.
+ *
+ * @warning Should be called before WinMain!
+ */
+void __cdecl setup_crt_leak_check() noexcept {
+  // Report to output window and perform leak check at exit.
+  auto flags = _CrtSetDbgFlag(_CRTDBG_REPORT_FLAG);
+  flags |= _CRTDBG_CHECK_ALWAYS_DF; // Turn on alloc and dealloc control
+  flags |= _CRTDBG_ALLOC_MEM_DF;    // Turn on debug allocation
+  flags |= _CRTDBG_LEAK_CHECK_DF;   // Perform leak check at program exit
+  // Don't enable _CRTDBG_CHECK_CRT_DF here!
+  _CrtSetDbgFlag(flags);
+  // Ensure reports go to debugger output
+  _CrtSetReportMode(_CRT_WARN, _CRTDBG_MODE_DEBUG);
+  _CrtSetReportMode(_CRT_ERROR, _CRTDBG_MODE_DEBUG);
+  _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_DEBUG);
+}
+#endif
+//---------------------------------------------------------------------------
 
 #ifdef NTDDI_VERSION
 #error                                                                         \
@@ -263,36 +299,7 @@ namespace GUI {
 #include <dwmapi.h>
 #include <uxtheme.h>
 #endif
-//---------------------------------------------------------------------------
-#ifdef _DEBUG
-#define _CRTDBG_MAP_ALLOC
-#include <crtdbg.h>
 
-/**
- * @brief Enable CRT debug leak detection in debug builds so leaking allocations
- *        are reported with call stacks at process exit. This mirrors the usual
- *        pattern of calling _CrtSetDbgFlag and _CrtSetReportMode early in
- *        startup.
- *
- * @warning Should be called before WinMain!
- */
-static void __cdecl _setup_crt_leak_check() noexcept {
-  // Report to output window and perform leak check at exit.
-  int flags = _CrtSetDbgFlag(_CRTDBG_REPORT_FLAG);
-
-  flags |= _CRTDBG_ALLOC_MEM_DF;  // Turn on debug allocation
-  flags |= _CRTDBG_LEAK_CHECK_DF; // Perform leak check at program exit
-
-  // Don't enable _CRTDBG_CHECK_CRT_DF here!
-
-  _CrtSetDbgFlag(flags);
-
-  // Ensure reports go to debugger output
-  _CrtSetReportMode(_CRT_WARN, _CRTDBG_MODE_DEBUG);
-  _CrtSetReportMode(_CRT_ERROR, _CRTDBG_MODE_DEBUG);
-  _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_DEBUG);
-}
-#endif
 //---------------------------------------------------------------------------
 /**
  * @brief Set application icons (small and big).
@@ -307,10 +314,9 @@ static void __cdecl _setup_crt_leak_check() noexcept {
  *
  * @see MAKEINTRESOURCEW
  */
-static void set_application_icons(const HWND main_window,
-                                  const HINSTANCE instance,
-                                  const PCWSTR small_icon_name,
-                                  const PCWSTR big_icon_name) noexcept {
+void set_application_icons(const HWND main_window, const HINSTANCE instance,
+                           const PCWSTR small_icon_name,
+                           const PCWSTR big_icon_name) noexcept {
   // clang-format off
   PostMessageW(main_window, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(LoadIconW(instance, small_icon_name)));
   PostMessageW(main_window, WM_SETICON, ICON_BIG,   reinterpret_cast<LPARAM>(LoadIconW(instance, big_icon_name)));
@@ -325,7 +331,7 @@ static void set_application_icons(const HWND main_window,
  *
  * @param style The extended style(s) to set.
  */
-static void set_extended_style(const HWND window, const DWORD style) noexcept {
+void set_extended_style(const HWND window, const DWORD style) noexcept {
   PostMessageW(window, EM_SETEXTENDEDSTYLE, style, style);
 }
 #endif
@@ -342,8 +348,8 @@ static void set_extended_style(const HWND window, const DWORD style) noexcept {
  *
  * @return TRUE if the link was opened, FALSE otherwise.
  */
-[[nodiscard]] static BOOL open_link(const HWND window, const LPARAM lParam,
-                                    const UINT id) noexcept {
+[[nodiscard]] auto open_link(const HWND window, const LPARAM lParam,
+                             const UINT id) noexcept {
   const auto nm = reinterpret_cast<LPNMHDR>(lParam);
   if (nm->idFrom == id && nm->code == NM_CLICK) {
     const auto l = reinterpret_cast<PNMLINK>(lParam);
@@ -365,7 +371,7 @@ static void set_extended_style(const HWND window, const DWORD style) noexcept {
  *
  * @see Edit, SetWindowTextA
  */
-static void set_text(const HWND window, PCSTR const text) noexcept {
+void set_text(const HWND window, PCSTR const text) noexcept {
   SetWindowTextA(window, text);
 }
 
@@ -380,8 +386,8 @@ static void set_text(const HWND window, PCSTR const text) noexcept {
  *
  * @see Edit, SetWindowTextA
  */
-static void set_text(const HWND window, PSTR const text,
-                     PSTR const text_end) noexcept {
+void set_text(const HWND window, PSTR const text,
+              PSTR const text_end) noexcept {
   *text_end = '\0'; // because of C string
   set_text(window, text);
 }
@@ -397,8 +403,7 @@ static void set_text(const HWND window, PSTR const text,
  *
  * @see Edit, SetWindowTextA
  */
-static void set_text(const HWND window, PSTR const text,
-                     const UINT size) noexcept {
+void set_text(const HWND window, PSTR const text, const UINT size) noexcept {
   set_text(window, text, text + size);
 }
 
@@ -412,15 +417,69 @@ static void set_text(const HWND window, PSTR const text,
  *
  * @see Edit, PostMessageW
  */
-static void set_text_limit(const HWND window, const UINT limit) noexcept {
+void set_text_limit(const HWND window, const UINT limit) noexcept {
   PostMessageW(window, EM_SETLIMITTEXT, limit, 0);
 }
 #endif
 
 /// @brief Goto end of text in window and scroll caret to it
-static void goto_end_of_text(const HWND window) noexcept {
+void goto_end_of_text(const HWND window) noexcept {
   PostMessageW(window, EM_SETSEL, 0, -1);
   PostMessageW(window, EM_SCROLLCARET, 0, 0);
+}
+
+/**
+ * @brief Callback implementation for std::wstring::resize_and_overwrite()
+ *
+ * @param code_page Code page to convert from.
+ *
+ * @param text Source multibyte text.
+ *
+ * @param length Source text length.
+ *
+ * @param buffer Destination UTF-16 buffer.
+ *
+ * @param size Destination buffer capacity.
+ *
+ * @see MultiByteToWideChar, std::wstring::resize_and_overwrite()
+ */
+[[nodiscard]] inline size_t
+multi_byte_to_wide_char(UINT code_page, LPCCH __restrict text, UINT length,
+                        LPWSTR __restrict buffer, size_t size) noexcept {
+  HE_GUI_FRAMEWORK_ASSUME(
+      length && length <= static_cast<UINT>(std::numeric_limits<int>::max()) &&
+      size && size <= static_cast<size_t>(std::numeric_limits<int>::max()));
+
+  return static_cast<size_t>(
+      MultiByteToWideChar(code_page, 0, text, static_cast<int>(length), buffer,
+                          static_cast<int>(size)));
+}
+
+/**
+ * @brief Callback implementation for std::string::resize_and_overwrite()
+ *
+ * @param code_page Code page to convert to.
+ *
+ * @param text Source UTF-16 text.
+ *
+ * @param length Source text length.
+ *
+ * @param buffer Destination multibyte buffer.
+ *
+ * @param size Destination buffer capacity.
+ *
+ * @see WideCharToMultiByte, std::string::resize_and_overwrite()
+ */
+[[nodiscard]] size_t
+wide_char_to_multi_byte(UINT code_page, LPCWCH __restrict text, UINT length,
+                        LPSTR __restrict buffer, size_t size) noexcept {
+  HE_GUI_FRAMEWORK_ASSUME(
+      length && length <= static_cast<UINT>(std::numeric_limits<int>::max()) &&
+      size && size <= static_cast<size_t>(std::numeric_limits<int>::max()));
+
+  return static_cast<size_t>(
+      WideCharToMultiByte(code_page, 0, text, static_cast<int>(length), buffer,
+                          static_cast<int>(size), nullptr, nullptr));
 }
 
 /**
@@ -432,13 +491,8 @@ static void goto_end_of_text(const HWND window) noexcept {
  *
  * @see Edit
  */
-class EditView {
+class EditView final {
 public:
-  EditView() = delete;
-  EditView(EditView const &) = delete;
-  EditView &operator=(EditView const &) = delete;
-  EditView(EditView &&) = delete;
-
   /**
    * @brief Constructs an EditView object.
    *
@@ -454,7 +508,12 @@ public:
     assert(_handle && _text);
   }
 
-  constexpr ~EditView() noexcept { LocalUnlock(_handle); }
+  ~EditView() noexcept { LocalUnlock(_handle); }
+
+  EditView() = delete;
+  EditView(EditView const &) = delete;
+  EditView &operator=(EditView const &) = delete;
+  EditView(EditView &&) = delete;
 
   /**
    * @return Length in UTF-16 units of the text.
@@ -482,14 +541,10 @@ public:
    * @see WideCharToMultiByte, std::string::resize_and_overwrite()
    */
   void read(const UINT code_page, std::string &output) const noexcept {
-    assert(length() <= output.capacity());
-    [[assume(length() <= output.capacity())]];
+    HE_GUI_FRAMEWORK_ASSUME(length() <= output.capacity());
     output.resize_and_overwrite(
         output.capacity(),
-        [this, code_page](char *__restrict buffer, const size_t size) noexcept {
-          return static_cast<size_t>(WideCharToMultiByte(
-              code_page, 0, text(), length(), buffer, size, NULL, NULL));
-        });
+        std::bind_front(wide_char_to_multi_byte, code_page, text(), length()));
   }
 
   /**
@@ -525,18 +580,14 @@ private:
  *
  * @see EditView
  */
-class Edit {
+class Edit final {
 public:
-  Edit() = delete;
-  Edit(Edit const &) = delete;
-  Edit &operator=(Edit const &) = delete;
-  Edit(Edit &&) = delete;
-
   /**
    * @brief Acquires and resizes the edit control's text buffer.
    *
    * @param edit Handle to a multiline edit control with the dialog-local edit
    *             option enabled.
+   *
    * @param max_length Maximum text capacity in UTF-16 units.
    *
    * @note The control's local memory may be relocated. The buffer remains
@@ -558,6 +609,11 @@ public:
     LocalUnlock(_handle);
     SendMessageW(_edit, EM_SETHANDLE, reinterpret_cast<WPARAM>(_handle), 0);
   }
+
+  Edit() = delete;
+  Edit(Edit const &) = delete;
+  Edit &operator=(Edit const &) = delete;
+  Edit(Edit &&) = delete;
 
   /**
    * @return Maximum size in bytes of the data.
@@ -583,8 +639,8 @@ public:
    * @see text(), length()
    */
   void set_text_end(PWSTR text_end) noexcept {
-    assert(text_end >= _text && UINT(text_end - _text) <= max_length());
-    [[assume(text_end >= _text && UINT(text_end - _text) <= max_length())]];
+    HE_GUI_FRAMEWORK_ASSUME(text_end >= _text &&
+                            UINT(text_end - _text) <= max_length());
     *text_end = L'\0'; // because of C string
   }
 
@@ -593,10 +649,9 @@ public:
    *
    * @see text(), max_length()
    */
-  void set_length(const UINT new_length) noexcept {
-    assert(new_length <= max_length());
-    [[assume(new_length <= max_length())]];
-    set_text_end(_text + new_length);
+  void set_length(const UINT length) noexcept {
+    HE_GUI_FRAMEWORK_ASSUME(length <= max_length());
+    set_text_end(_text + length);
   }
 
   /**
@@ -625,29 +680,17 @@ public:
    *
    * @param code_page Code page to convert from.
    *
-   * @param new_text Pointer to the text to write.
+   * @param text Pointer to the text to write.
    *
-   * @param new_length Length of the text in bytes.
+   * @param length Length of the text in bytes.
    *
    * @see MultiByteToWideChar
    */
-  void write(const UINT code_page, PCSTR const new_text,
-             const UINT new_length) noexcept {
-    assert(new_length <= max_length());
-    [[assume(new_length <= max_length())]];
-    set_length(MultiByteToWideChar(code_page, 0, new_text, new_length, text(),
-                                   max_length()));
-  }
-
-  /**
-   * @brief Write text in the specified code page.
-   *
-   * @param code_page Code page to convert from.
-   *
-   * @param text Pointer to the text to write.
-   */
-  void write(const UINT code_page, const std::string_view text) noexcept {
-    write(code_page, text.data(), static_cast<UINT>(text.size()));
+  void write(const UINT code_page, PCSTR const text,
+             const UINT length) noexcept {
+    HE_GUI_FRAMEWORK_ASSUME(length <= max_length());
+    set_length(
+        MultiByteToWideChar(code_page, 0, text, length, _text, max_length()));
   }
 
   /**
@@ -657,7 +700,8 @@ public:
    *
    * @param text Text to write.
    */
-  void write(const UINT code_page, const std::string &text) noexcept {
+  template <typename T>
+  void write(const UINT code_page, const T &text) noexcept {
     write(code_page, text.data(), static_cast<UINT>(text.size()));
   }
 
@@ -685,12 +729,7 @@ private:
 /**
  * @brief Helper to write data to system database.
  */
-struct RegWrite {
-  RegWrite() = delete;
-  RegWrite(const RegWrite &) = delete;
-  RegWrite &operator=(RegWrite const &) = delete;
-  RegWrite(RegWrite &&) = delete;
-
+struct RegWrite final {
   explicit RegWrite(const HKEY root, PCWSTR subkey) noexcept {
     RegCreateKeyExW(root, subkey, FALSE, nullptr,
                     REG_OPTION_NON_VOLATILE
@@ -702,6 +741,11 @@ struct RegWrite {
   }
 
   ~RegWrite() noexcept { RegCloseKey(key); }
+
+  RegWrite() = delete;
+  RegWrite(const RegWrite &) = delete;
+  RegWrite &operator=(RegWrite const &) = delete;
+  RegWrite(RegWrite &&) = delete;
 
   void write(PCWSTR name, const DWORD value) const noexcept {
     RegSetValueExW(key, name, FALSE, REG_DWORD,
@@ -719,17 +763,17 @@ private:
 /**
  * @brief Helper for read data from system database.
  */
-struct RegRead {
-  RegRead() = delete;
-  RegRead(const RegRead &) = delete;
-  RegRead &operator=(RegRead const &) = delete;
-  RegRead(RegRead &&) = delete;
-
+struct RegRead final {
   explicit RegRead(const HKEY root, PCWSTR subkey) noexcept {
     RegOpenKeyExW(root, subkey, FALSE, KEY_READ, &key);
   }
 
   ~RegRead() noexcept { RegCloseKey(key); }
+
+  RegRead() = delete;
+  RegRead(const RegRead &) = delete;
+  RegRead &operator=(RegRead const &) = delete;
+  RegRead(RegRead &&) = delete;
 
   [[nodiscard]] std::optional<DWORD> read(PCWSTR name) const noexcept {
     DWORD type [[indeterminate]];
@@ -761,47 +805,6 @@ struct RegRead {
 private:
   HKEY key;
 };
-
-#ifdef HE_GUI_FRAMEWORK_SUPPORT_DPI_CHANGES
-/**
- * @return dpi for window
- */
-[[nodiscard]] static auto dpi(const HWND window) noexcept {
-#ifdef HE_GUI_FRAMEWORK_SUPPORT_DPI_FOR_WINDOW
-  // Use per-window DPI
-  return GetDpiForWindow(window);
-#else
-  // Get device caps from device context.
-  const auto dc = GetDC(window);
-  const auto dpiY = GetDeviceCaps(dc, LOGPIXELSY);
-  ReleaseDC(window, dc);
-  return dpiY;
-#endif
-}
-
-/**
- * @brief Convert coordinates from logical with USER_DEFAULT_SCREEN_DPI to
- * physical for dpi.
- *
- * @return physical coordinates.
- */
-[[nodiscard]] constexpr static auto physical(LONG logical, LONG dpi) noexcept {
-  return std::lroundf(static_cast<float>(logical) * static_cast<float>(dpi) /
-                      static_cast<float>(USER_DEFAULT_SCREEN_DPI));
-}
-
-/**
- * @brief Convert coordinates from physical with dpi to logical with
- * USER_DEFAULT_SCREEN_DPI.
- *
- * @return logical coordinates.
- */
-[[nodiscard]] constexpr static auto logical(LONG physical, LONG dpi) noexcept {
-  return std::lroundf(static_cast<float>(physical) *
-                      static_cast<float>(USER_DEFAULT_SCREEN_DPI) /
-                      static_cast<float>(dpi));
-};
-#endif
 
 //---------------------------------------------------------------------------
 
@@ -843,7 +846,7 @@ static FlushMenuThemesFn FlushMenuThemes [[indeterminate]];
  *
  * @warning Should be called before WinMain!
  */
-static void init_uxtheme_callers() noexcept {
+void init_uxtheme_callers() noexcept {
   auto uxtheme = GetModuleHandleW(L"uxtheme.dll");
   // clang-format off
 #pragma warning(push)
@@ -880,18 +883,19 @@ static void init_uxtheme_callers() noexcept {
  *                                        // created
  *   theme.apply(some_window); // Apply theme to a window
  */
-class Theme {
+class Theme final {
   /// Dark window background
   static constexpr auto _dark_bakground_window_color = RGB(32, 32, 32);
-  /// Slightly lighter gray than window for fields
-  static constexpr auto _dark_bakground_field_color = RGB(45, 45, 45);
-  /// Slightly darker text than pure light
-  static constexpr auto _dark_bakground_text_color = RGB(240, 240, 240);
-
   [[no_unique_address]] const HBRUSH _dark_bakground_window_brush =
       CreateSolidBrush(_dark_bakground_window_color);
+
+  /// Slightly lighter gray than window for fields
+  static constexpr auto _dark_bakground_field_color = RGB(45, 45, 45);
   [[no_unique_address]] const HBRUSH _dark_bakground_field_brush =
       CreateSolidBrush(_dark_bakground_field_color);
+
+  /// Slightly darker text than pure light
+  static constexpr auto _dark_bakground_text_color = RGB(240, 240, 240);
 
   /**
    * @brief Cached dark mode setting for the application.
@@ -901,7 +905,7 @@ class Theme {
    * is_main_window=true) and reused for performance to reduce registry reads.
    *
    * @note Marked with [[indeterminate]] to indicate the value is not
-   * initialized until is_dark_mode(true) is called during init().
+   *       initialized until is_dark_mode(true) is called during init().
    */
   [[no_unique_address]] bool _dark_mode [[indeterminate]];
 
@@ -952,6 +956,27 @@ class Theme {
     return is_dark_mode();
   }
 
+  /**
+   * @brief Applies theme styling to a window via SetWindowTheme.
+   *
+   * Callback function used with EnumChildWindows to recursively apply the
+   * theme to all child windows. Sets the window theme based on whether dark
+   * mode is enabled, using either "DarkMode_Explorer" or "Explorer" theme.
+   *
+   * @param window The HWND of the window to theme.
+   *
+   * @param dark The LPARAM indicating whether dark mode is enabled (non-zero
+   *        for dark, zero for light).
+   *
+   * @return TRUE to continue enumeration of child windows.
+   *
+   * @note This is a static callback function for use with EnumChildWindows().
+   */
+  static auto CALLBACK theme(const HWND window, const LPARAM dark) noexcept {
+    SetWindowTheme(window, dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
+    return TRUE;
+  }
+
 public:
   /**
    * @brief Default constructor.
@@ -959,10 +984,6 @@ public:
    * Creates an uninitialized theme. Must first call init().
    */
   constexpr Theme() noexcept { /*no init here*/ };
-
-  Theme(Theme const &) = delete;
-  Theme &operator=(Theme const &) = delete;
-  Theme(Theme &&) = delete;
 
   /**
    * @brief Initializes the application theme system.
@@ -981,6 +1002,10 @@ public:
     apply(application_main_window, false, true);
   }
 
+  Theme(Theme const &) = delete;
+  Theme &operator=(Theme const &) = delete;
+  Theme(Theme &&) = delete;
+
   /**
    * @brief Applies the theme to a window and all its child controls.
    *
@@ -990,8 +1015,10 @@ public:
    * TREEVIEW, TAB, PROGRESSBAR, TRACKBAR.
    *
    * @param window The HWND of the window to theme.
+   *
    * @param redraw If true, redraws the window and all child windows after
    *               applying the theme. Default is false.
+   *
    * @param is_main_window If true, detects the system's dark mode preference
    *                       from Windows Registry and applies it. Only set to
    *                       true for the main application window. Default is
@@ -1004,13 +1031,13 @@ public:
   void apply(const HWND window, const bool redraw = false,
              const bool is_main_window = false) noexcept {
     theme(window, is_dark_mode(is_main_window));
-    EnumChildWindows(window, theme, is_dark_mode());
-    menus();
     title_bar_and_frame(window);
+    EnumChildWindows(window, theme, is_dark_mode());
     if (redraw) {
       RedrawWindow(window, nullptr, nullptr,
                    RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
     }
+    menus();
   }
 
   /**
@@ -1023,7 +1050,7 @@ public:
    * @return An INT_PTR representing the HBRUSH to use for dialog backgrounds.
    *
    * @note Use this in WM_CTLCOLORDLG message handling to properly theme
-   * dialogs.
+   *       dialogs.
    */
   [[nodiscard]] auto dialog_background() const noexcept {
     return reinterpret_cast<INT_PTR>(is_dark_mode()
@@ -1093,27 +1120,6 @@ public:
 
 private:
   /**
-   * @brief Applies theme styling to a window via SetWindowTheme.
-   *
-   * Callback function used with EnumChildWindows to recursively apply the
-   * theme to all child windows. Sets the window theme based on whether dark
-   * mode is enabled, using either "DarkMode_Explorer" or "Explorer" theme.
-   *
-   * @param window The HWND of the window to theme.
-   *
-   * @param dark The LPARAM indicating whether dark mode is enabled (non-zero
-   *        for dark, zero for light).
-   *
-   * @return TRUE to continue enumeration of child windows.
-   *
-   * @note This is a static callback function for use with EnumChildWindows().
-   */
-  static BOOL CALLBACK theme(const HWND window, const LPARAM dark) noexcept {
-    SetWindowTheme(window, dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
-    return TRUE;
-  }
-
-  /**
    * @brief Applies dark mode theme to the application title bar and frame.
    *
    * Uses the Windows Desktop Window Manager (DWM) API to apply immersive dark
@@ -1126,7 +1132,7 @@ private:
    *       to enable Windows 10 1903+ native dark mode for window frames.
    */
   void title_bar_and_frame(const HWND window) const noexcept {
-    BOOL value = is_dark_mode() ? TRUE : FALSE;
+    auto value = is_dark_mode() ? TRUE : FALSE;
     DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, &value,
                           sizeof(value));
   }
@@ -1149,30 +1155,147 @@ private:
 
 //---------------------------------------------------------------------------
 
-/// @brief Helper to work with points in Layout
+/*
+ * @brief Helper to work with points in Layout
+ *
+ * This struct represents a 2D point with x and y coordinates, inheriting from
+ * the Windows API tagPOINT structure. It provides constructors for default
+ * initialization and for specifying coordinates, allowing for easy manipulation
+ * of point data in GUI layouts.
+ */
 struct Point final : tagPOINT {
+  /// @brief Default constructor for Point.
   constexpr Point() noexcept { /*no init here*/ };
 
-  constexpr Point(const LONG _x, const LONG _y) noexcept {
-    x = _x;
-    y = _y;
+  /**
+   * @brief Constructs a Point with specified x and y coordinates.
+   *
+   * @param x_ The x-coordinate of the point.
+   *
+   * @param y_ The y-coordinate of the point.
+   */
+  constexpr Point(const LONG x_, const LONG y_) noexcept {
+    x = x_;
+    y = y_;
   }
 };
 
-/// @brief Helper to work with rectangles in Layout
+/**
+ * @brief Helper to work with sizes in Layout
+ *
+ * This struct represents a 2D size with width and height coordinates,
+ * inheriting from the Windows API tagSIZE structure. It provides constructors
+ * for default initialization and for specifying dimensions, allowing for easy
+ * manipulation of size data in GUI layouts.
+ */
+struct Size final : tagSIZE {
+  /// @brief Default constructor for Size.
+  constexpr Size() noexcept { /*no init here*/ };
+
+  /**
+   * @brief Constructs a Size with specified width and height.
+   *
+   * @param width The width of the size.
+   *
+   * @param height The height of the size.
+   */
+  constexpr Size(const LONG width, const LONG height) noexcept {
+    cx = width;
+    cy = height;
+  }
+
+  [[nodiscard]] constexpr auto width() const noexcept { return cx; }
+
+  [[nodiscard]] constexpr auto height() const noexcept { return cy; }
+
+  /**
+   * @brief Converts the size to a point.
+   *
+   * @return A Point representing the size.
+   */
+  [[nodiscard]] constexpr operator Point() const noexcept {
+    return {width(), height()};
+  }
+};
+
+/**
+ * @brief Helper to work with rectangles in Layout
+ *
+ * This struct represents a 2D rectangle with left, top, right, and bottom
+ * coordinates, inheriting from the Windows API tagRECT structure. It provides
+ * constructors for default initialization and for specifying dimensions,
+ * allowing for easy manipulation of rectangle data in GUI layouts.
+ */
 struct Rect final : tagRECT {
+  /// @brief Default constructor for Rect.
   constexpr Rect() noexcept { /*no init here*/ };
+
+  /**
+   * @brief Constructs a Rect with specified position and size.
+   *
+   * @param x The x-coordinate of the rectangle's top-left corner.
+   *
+   * @param y The y-coordinate of the rectangle's top-left corner.
+   *
+   * @param width The width of the rectangle.
+   *
+   * @param height The height of the rectangle.
+   */
+  constexpr Rect(const LONG x, const LONG y, const LONG width,
+                 const LONG height) noexcept {
+    left = x;
+    top = y;
+    right = x + width;
+    bottom = y + height;
+  }
+
+  /**
+   * @brief Constructs a Rect with specified top-left and bottom-right points.
+   *
+   * @param left_top The top-left corner of the rectangle.
+   *
+   * @param width The width of the rectangle.
+   *
+   * @param height The height of the rectangle.
+   */
+  constexpr Rect(const Point left_top, const LONG width,
+                 const LONG height) noexcept {
+    left = left_top.x;
+    top = left_top.y;
+    right = left_top.x + width;
+    bottom = left_top.y + height;
+  }
+
+  /**
+   * @brief Constructs a Rect with specified top-left and bottom-right points.
+   *
+   * @param left_top The top-left corner of the rectangle.
+   *
+   * @param right_bottom The bottom-right corner of the rectangle.
+   */
+  constexpr Rect(const Point left_top, const Point right_bottom) noexcept {
+    left = left_top.x;
+    top = left_top.y;
+    right = right_bottom.x;
+    bottom = right_bottom.y;
+  }
+
+  /**
+   * @brief Constructs a Rect with a specified size and optional base shift.
+   *
+   * @param size The size of the rectangle.
+   *
+   * @param base_shift The shift applied to the rectangle's position.
+   */
+  constexpr Rect(const Size &size, const LONG base_shift = 0) noexcept {
+    left = base_shift;
+    top = base_shift;
+    right = size.width() + base_shift;
+    bottom = size.height() + base_shift;
+  }
 
   Rect(const Rect &) = delete;
   Rect &operator=(Rect const &) = delete;
-
-  constexpr Rect(const LONG x, const LONG y, const LONG width,
-                 const LONG heigth) noexcept {
-    left = x;
-    right = x + width;
-    top = y;
-    bottom = y + heigth;
-  }
 
   [[nodiscard]] constexpr auto x() const noexcept { return left; }
 
@@ -1181,10 +1304,41 @@ struct Rect final : tagRECT {
   [[nodiscard]] constexpr auto width() const noexcept { return right - left; }
 
   [[nodiscard]] constexpr auto height() const noexcept { return bottom - top; }
+
+  /**
+   * @brief Constructs a Rect with specified client point and window size.
+   *
+   * @param client_point The top-left corner of the rectangle in client
+   *        coordinates.
+   *
+   * @param window The window rectangle in screen coordinates.
+   *
+   * @see GetWindowRect, ScreenToClient.
+   */
+  constexpr Rect(const Point client_point, const Rect &window) noexcept {
+    left = client_point.x;
+    top = client_point.y;
+    right = client_point.x + window.width();
+    bottom = client_point.y + window.height();
+  }
+
+  /**
+   * @brief Converts the rectangle to a size.
+   *
+   * @return A Size representing the rectangle's dimensions.
+   *
+   * @pre that the rectangle's left and top coordinates are zero.
+   *
+   * @see GetClientRect, GetWindowRect.
+   */
+  [[nodiscard]] constexpr operator Size() const noexcept {
+    HE_GUI_FRAMEWORK_ASSUME(!left && !top);
+    return {right, bottom};
+  }
 };
 
 /// @brief Helper for resize Layout
-enum class Anchor : BYTE {
+enum class Anchor : uint8_t {
   None = 0,
   HorizontalStretch = 1 << 0,
   Left = 1 << 1,
@@ -1255,26 +1409,26 @@ constexpr static auto has_flag(Anchor value, Anchor flag) noexcept {
  *
  * **Usage Example:**
  * ```cpp
- * // Create a layout for a dialog with 3 controls
- * Layout<3> layout;
- *
- * // Initialize with the main dialog window
- * layout.init_window(dialog_hwnd);
- * layout.init_min_sizes(400, 300); // Minimum 400x300 pixels
- *
- * // Register controls with their resize behavior
- * layout.init_anchor(dialog_hwnd, 0, IDC_EDIT_MAIN,
- *                    Anchor::Left | Anchor::Top | Anchor::HorizontalStretch);
- * layout.init_anchor(dialog_hwnd, 1, IDC_BTN_OK,
- *                    Anchor::Right | Anchor::Bottom);
- * layout.init_anchor(dialog_hwnd, 2, IDC_LIST_RESULTS,
- *                    Anchor::Left | Anchor::Top | Anchor::HorizontalStretch
- *                    | Anchor::VerticalStretch);
- *
- * // Handle WM_SIZE in dialog procedure
- * case WM_SIZE:
- *     layout.resize(LOWORD(lParam), HIWORD(lParam));
- *     break;
+// Create a layout for a dialog with 3 controls
+Layout<3> layout;
+
+// Initialize with the main dialog window
+layout.init_window(dialog_hwnd);
+layout.init_min_sizes(400, 300); // Minimum 400x300 pixels
+
+// Register controls with their resize behavior
+layout.init_anchor(dialog_hwnd, 0, IDC_EDIT_MAIN,
+                   Anchor::Left | Anchor::Top | Anchor::HorizontalStretch);
+layout.init_anchor(dialog_hwnd, 1, IDC_BTN_OK,
+                   Anchor::Right | Anchor::Bottom);
+layout.init_anchor(dialog_hwnd, 2, IDC_LIST_RESULTS,
+                   Anchor::Left | Anchor::Top | Anchor::HorizontalStretch
+                   | Anchor::VerticalStretch);
+
+// Handle WM_SIZE in dialog procedure
+case WM_SIZE:
+    layout.resize(LOWORD(lParam), HIWORD(lParam));
+    break;
  * ```
  *
  * @note Non-copyable and non-move-constructible for safety
@@ -1283,7 +1437,7 @@ constexpr static auto has_flag(Anchor value, Anchor flag) noexcept {
  *
  * @see Anchor, Constraints, Point, Rect
  */
-template <typename BYTE elements> class Layout {
+template <typename uint8_t elements> class Layout {
 public:
   /**
    * @brief Default constructor.
@@ -1326,10 +1480,6 @@ protected:
      */
     constexpr Constraints() noexcept { /*no init here*/ };
 
-    Constraints(Constraints const &) = delete;
-    Constraints &operator=(Constraints const &) = delete;
-    Constraints(Constraints &&) = delete;
-
     /**
      * @brief Initializes constraints for a single control.
      *
@@ -1364,10 +1514,10 @@ protected:
       handles[index] = handle;
 
       margins[index].left = client.left;
-      margins[index].right = layout->width() - client.right;
+      margins[index].right = layout->size().width() - client.right;
 
       margins[index].top = client.top;
-      margins[index].bottom = layout->height() - client.bottom;
+      margins[index].bottom = layout->size().height() - client.bottom;
 
       widths[index] = client.width();
       heights[index] = client.height();
@@ -1375,19 +1525,19 @@ protected:
       anchors[index] = anchor;
     }
 
+    Constraints(Constraints const &) = delete;
+    Constraints &operator=(Constraints const &) = delete;
+    Constraints(Constraints &&) = delete;
+
     // clang-format off
     /// @brief Window handles for all managed controls
     [[no_unique_address]] std::array<HWND, elements> handles [[indeterminate]];
-    
     /// @brief Original widths of all controls
     [[no_unique_address]] std::array<LONG, elements> widths [[indeterminate]];
-    
     /// @brief Original heights of all controls
     [[no_unique_address]] std::array<LONG, elements> heights [[indeterminate]];
-    
     /// @brief Margin information (distances from edges) for all controls
     [[no_unique_address]] std::array<Rect, elements> margins [[indeterminate]];
-    
     /// @brief Anchor flags specifying resize behavior for all controls
     [[no_unique_address]] std::array<Anchor, elements> anchors [[indeterminate]];
     // clang-format on
@@ -1412,8 +1562,7 @@ public:
   void init_window(const HWND window) noexcept {
     Rect client [[indeterminate]];
     GetClientRect(window, &client);
-    _width = client.right;
-    _height = client.bottom;
+    _size = client;
   }
 
   /**
@@ -1425,26 +1574,17 @@ public:
    *
    * @param window The HWND of the parent dialog window
    *
-   * @param min_width Minimum width in pixels (typically used in
-   *        WM_GETMINMAXINFO)
+   * @param client_min_size Minimum size in pixels (typically used in
+   *                        WM_GETMINMAXINFO)
    *
-   * @param min_height Minimum height in pixels (typically used in
-   *        WM_GETMINMAXINFO)
-   *
-   * @post _min_width and _min_height are set for later reference
+   * @post _min_size is set for later reference
    *
    * @note These values are stored but not enforced by the Layout class;
    *       they are typically used by the dialog procedure for WM_GETMINMAXINFO
    */
-  void init_min_sizes(const HWND window, const LONG min_width,
-                      const LONG min_height) noexcept {
-    Rect client(0, 0, min_width, min_height);
-    const auto style = static_cast<DWORD>(GetWindowLongPtrW(window, GWL_STYLE));
-    const auto exStyle =
-        static_cast<DWORD>(GetWindowLongPtrW(window, GWL_EXSTYLE));
-    AdjustWindowRectEx(&client, style, FALSE, exStyle);
-    _min_width = min_width;
-    _min_height = min_height;
+  void init_min_sizes(const HWND window, const Size &min_size) noexcept {
+    adjust_window_min_sizes(window, min_size);
+    _min_size = min_size;
   }
 
   /**
@@ -1471,6 +1611,7 @@ public:
    * @param anchor Combination of Anchor flags specifying resize behavior
    *
    * @pre init_window() must be called first to establish layout dimensions
+   *
    * @pre index must be in range [0, elements)
    *
    * @post Control is registered in _constraints at the given index
@@ -1481,10 +1622,9 @@ public:
    *
    * @see Anchor
    */
-  void init_anchor(const HWND parent, const BYTE index, const int id,
+  void init_anchor(const HWND parent, const uint8_t index, const int id,
                    const Anchor anchor) noexcept {
-    assert(index < elements);
-    [[assume(index < elements)]];
+    HE_GUI_FRAMEWORK_ASSUME(index < elements);
     // Retrieve the control's window handle from the dialog
     const auto handle = GetDlgItem(parent, id);
 
@@ -1497,8 +1637,7 @@ public:
     ScreenToClient(parent, &client_point);
 
     // Create a Rect representing the control's position/size in client space
-    const Rect client_area(client_point.x, client_point.y, window.width(),
-                           window.height());
+    const Rect client_area(client_point, window);
 
     // Store the constraint information
     _constraints.init(this, index, handle, client_area, anchor);
@@ -1525,15 +1664,13 @@ public:
    *    b. Queue the window update via DeferWindowPos
    * 3. Apply all updates atomically via EndDeferWindowPos
    *
-   * @param width New client area width in pixels
-   *
-   * @param height New client area height in pixels
+   * @param size_ New client area size in pixels (LPARAM from WM_SIZE)
    *
    * @pre Controls must be registered via init_anchor() before calling
    *
    * @post All managed controls are repositioned and resized atomically
    *
-   * @post Internal _width and _height are updated to new dimensions
+   * @post Internal _size is updated to new dimensions
    *
    * @note Uses BeginDeferWindowPos/EndDeferWindowPos for batched updates,
    *       minimizing window redraws and providing atomic-like behavior
@@ -1544,139 +1681,194 @@ public:
    *
    * @see WM_SIZE message
    */
-  void resize(const LONG width, const LONG height) noexcept {
+  auto resize(const LPARAM size_) noexcept {
+    const Size window(LOWORD(size_), HIWORD(size_));
+
     // clang-format off
     // Start batching window position updates
     auto hdwp = BeginDeferWindowPos(static_cast<int>(_constraints.handles.size()));
 
     // Process each registered control
-    for (BYTE i = 0; i != _constraints.handles.size(); ++i) [[likely]] {
-      Rect rect [[indeterminate]];
+    for (uint8_t i = 0; i != _constraints.handles.size(); ++i) [[likely]] {
+      Rect control [[indeterminate]];
 
       // Calculate new horizontal position based on anchor flags
       if (has_flag(_constraints.anchors[i], Anchor::Left)) {
         // Left-anchored: maintain fixed distance from left edge
-        rect.right = _constraints.margins[i].left + _constraints.widths[i];
-        rect.left = _constraints.margins[i].left;
+        control.right = _constraints.margins[i].left + _constraints.widths[i];
+        control.left =  _constraints.margins[i].left;
 
       } else if (has_flag(_constraints.anchors[i], Anchor::Right)) {
         // Right-anchored: maintain fixed distance from right edge
-        rect.right = width - _constraints.margins[i].right;
-        rect.left = rect.right - _constraints.widths[i];
+        control.right = window.width() - _constraints.margins[i].right;
+        control.left =  control.right -  _constraints.widths[i];
 
       } else if (has_flag(_constraints.anchors[i], Anchor::HorizontalStretch)) {
         // Horizontally stretched: expand/contract with window width
-        rect.right = width - _constraints.margins[i].right;
-        rect.left = _constraints.margins[i].left;
+        control.right = window.width() - _constraints.margins[i].right;
+        control.left = _constraints.margins[i].left;
       }
 
       // Calculate new vertical position based on anchor flags
       if (has_flag(_constraints.anchors[i], Anchor::Top)) {
         // Top-anchored: maintain fixed distance from top edge
-        rect.bottom = _constraints.margins[i].top + _constraints.heights[i];
-        rect.top = _constraints.margins[i].top;
+        control.bottom = _constraints.margins[i].top + _constraints.heights[i];
+        control.top =    _constraints.margins[i].top;
 
       } else if (has_flag(_constraints.anchors[i], Anchor::Bottom)) {
         // Bottom-anchored: maintain fixed distance from bottom edge
-        rect.bottom = height - _constraints.margins[i].bottom;
-        rect.top = rect.bottom - _constraints.heights[i];
+        control.bottom = window.height() - _constraints.margins[i].bottom;
+        control.top =    control.bottom -  _constraints.heights[i];
 
       } else if (has_flag(_constraints.anchors[i], Anchor::VerticalStretch)) {
         // Vertically stretched: expand/contract with window height
-        rect.bottom = height - _constraints.margins[i].bottom;
-        rect.top = _constraints.margins[i].top;
+        control.bottom = window.height() - _constraints.margins[i].bottom;
+        control.top =   _constraints.margins[i].top;
       }
 
-      // Queue the window position update
-      hdwp = DeferWindowPos(hdwp, _constraints.handles[i], nullptr, rect.left, rect.top, rect.width(), rect.height(), SWP_NOZORDER | SWP_NOACTIVATE);
+      // Queue the control position update
+      hdwp = DeferWindowPos(hdwp, _constraints.handles[i], nullptr,
+          control.left, control.top, control.width(), control.height(),
+          SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
     // Apply all queued updates atomically
-    EndDeferWindowPos(hdwp);
+    const auto ret = EndDeferWindowPos(hdwp);
     // clang-format on
 
-    _width = width;
-    _height = height;
+    // Update size
+    _size = window;
+
+    return ret;
   }
 
-  // clang-format off
   /**
-   * @brief Returns the current width of the layout in pixels.
-   * 
-   * @return Current width of the parent window's client area
+   * @brief Returns the current size of the layout in pixels.
+   *
+   * @return Current size of the parent window's client area
    */
-  [[nodiscard]] auto width() const noexcept  { return _width; }
+  [[nodiscard]] const auto &size() const noexcept { return _size; }
 
   /**
-   * @brief Returns the current height of the layout in pixels.
-   * 
-   * @return Current height of the parent window's client area
+   * @brief Returns the minimum size specified for this layout.
+   *        Useful for WM_GETMINMAXINFO where dimensions representation.
+   *
+   * @return Minimum size in pixels
    */
-  [[nodiscard]] auto height() const noexcept { return _height; }
+  [[nodiscard]] const auto &min_size() const noexcept { return _min_size; }
 
   /**
-   * @brief Returns the minimum width specified for this layout.
-   * 
-   * @return Minimum width in pixels (set via init_min_sizes)
+   * @brief Set system minimal sizes for window.
+   *        Useful for WM_GETMINMAXINFO where dimensions representation.
    */
-  [[nodiscard]] auto min_width() const noexcept { return _min_width; }
-
-  /**
-   * @brief Returns the minimum width as a dimension (alias for min_width()).
-   * Useful for WM_GETMINMAXINFO where both min_x and min_y represent dimensions.
-   * 
-   * @return Minimum width in pixels
-   */
-  [[nodiscard]] auto min_x() const noexcept     { return _min_width; }
-
-  /**
-   * @brief Returns the minimum height specified for this layout.
-   * 
-   * @return Minimum height in pixels (set via init_min_sizes)
-   */
-  [[nodiscard]] auto min_height() const noexcept { return _min_height; }
-
-  /**
-   * @brief Returns the minimum height as a dimension (alias for min_height()).
-   * Useful for WM_GETMINMAXINFO where both min_x and min_y represent dimensions.
-   * 
-   * @return Minimum height in pixels
-   */
-  [[nodiscard]] auto min_y() const noexcept      { return _min_height; }
+  [[nodiscard]] auto minmaxinfo(const LPARAM min_max_info) const noexcept {
+    const auto MMI = reinterpret_cast<LPMINMAXINFO>(min_max_info);
+    MMI->ptMinTrackSize = min_size();
+    return TRUE;
+  }
 
   /**
    * @brief Retrieves the HWND of a managed control by its index.
-   * 
+   *
    * @param index Zero-based index [0, elements) of the control
-   * 
+   *
    * @return HWND of the control at the specified index
-   * 
+   *
    * @pre index must be < elements
    */
   [[nodiscard]] constexpr auto handle(const uint8_t index) const noexcept {
-    assert(index < elements);
-    [[assume(index < elements)]];
+    HE_GUI_FRAMEWORK_ASSUME(index < elements);
     return _constraints.handles[index];
   }
 
-  // clang-format on
-
 private:
-  /// @brief Current width of the parent window's client area in pixels
-  [[no_unique_address]] LONG _width [[indeterminate]];
+  /**
+   * @brief Adjusts the window's minimum size based on
+   *        the specified client area size.
+   *
+   * @param window The HWND of the window to adjust.
+   *
+   * @param min_size The minimum size for the window client area.
+   *
+   * @see GetClientRect, AdjustWindowRectEx.
+   */
+  void adjust_window_min_sizes(const HWND window,
+                               const Size &min_size) noexcept {
+    Rect client(min_size);
+    AdjustWindowRectEx(&client, GetWindowLongW(window, GWL_STYLE), FALSE,
+                       GetWindowLongW(window, GWL_EXSTYLE));
+  }
 
-  /// @brief Current height of the parent window's client area in pixels
-  [[no_unique_address]] LONG _height [[indeterminate]];
-
-  /// @brief Minimum allowable width for the window in pixels
-  [[no_unique_address]] LONG _min_width [[indeterminate]];
-
-  /// @brief Minimum allowable height for the window in pixels
-  [[no_unique_address]] LONG _min_height [[indeterminate]];
-
+  /// @brief Current size of the window client area in pixels
+  [[no_unique_address]] Size _size [[indeterminate]];
+  /// @brief Minimum allowable size for the window client area in pixels
+  [[no_unique_address]] Size _min_size [[indeterminate]];
   /// @brief Storage for all control constraints
   [[no_unique_address]] Constraints<elements> _constraints [[indeterminate]];
 };
+
+//---------------------------------------------------------------------------
+
+#ifdef HE_GUI_FRAMEWORK_SUPPORT_DPI_CHANGES
+/**
+ * @return dpi for window
+ */
+[[nodiscard]] static auto dpi(const HWND window) noexcept {
+#ifdef HE_GUI_FRAMEWORK_SUPPORT_DPI_FOR_WINDOW
+  // Use per-window DPI
+  return GetDpiForWindow(window);
+#else
+  // Get device caps from device context.
+  const auto dc = GetDC(window);
+  const auto dpiY = static_cast<LONG>(GetDeviceCaps(dc, LOGPIXELSY));
+  ReleaseDC(window, dc);
+  return dpiY;
+#endif
+}
+
+/**
+ * @brief Convert coordinates from logical with USER_DEFAULT_SCREEN_DPI to
+ *        physical for dpi.
+ *
+ * @return physical coordinates.
+ */
+[[nodiscard]] constexpr static auto physical(LONG logical, LONG dpi) noexcept {
+  return std::lroundf(static_cast<float>(logical) * static_cast<float>(dpi) /
+                      static_cast<float>(USER_DEFAULT_SCREEN_DPI));
+}
+
+/**
+ * @brief Convert coordinates from logical with USER_DEFAULT_SCREEN_DPI to
+ *        physical for dpi.
+ *
+ * @return physical coordinates.
+ */
+[[nodiscard]] constexpr auto physical(Size logical, LONG dpi) noexcept {
+  return Size(physical(logical.width(), dpi), physical(logical.height(), dpi));
+}
+
+/**
+ * @brief Convert coordinates from physical with dpi to logical with
+ *        USER_DEFAULT_SCREEN_DPI.
+ *
+ * @return logical coordinates.
+ */
+[[nodiscard]] constexpr auto logical(LONG physical, LONG dpi) noexcept {
+  return std::lroundf(static_cast<float>(physical) *
+                      static_cast<float>(USER_DEFAULT_SCREEN_DPI) /
+                      static_cast<float>(dpi));
+}
+
+/**
+ * @brief Convert coordinates from physical with dpi to logical with
+ *        USER_DEFAULT_SCREEN_DPI.
+ *
+ * @return logical coordinates.
+ */
+[[nodiscard]] constexpr auto logical(Size physical, LONG dpi) noexcept {
+  return Size(logical(physical.height(), dpi), logical(physical.width(), dpi));
+}
+#endif
 
 //---------------------------------------------------------------------------
 
@@ -1905,8 +2097,6 @@ argb_to_colorref(const DWORD value) noexcept {
 #endif
 
 #else
-
-// TODO: add Qt headers here?
 
 // TODO: Implement Qt GUI support
 
