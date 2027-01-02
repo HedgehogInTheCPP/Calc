@@ -10,9 +10,7 @@ namespace Calc {
 class Lexer {
 public:
   constexpr explicit Lexer(const std::string_view data) noexcept
-      : _begin{data.data()}, _end{data.data() + data.size()} {
-    _current = _begin;
-  }
+      : _begin{data.data()}, _end{data.data() + data.size()}, _current{data.data()} {}
 
   Lexer() = delete;
   Lexer(const Lexer &) = delete;
@@ -59,10 +57,10 @@ private:
    */
   constexpr void return_unparsable(Token &current) const noexcept;
 
+  [[no_unique_address]] Token _delayed{Token::Type::ISSUE};
   const std::string_view::const_pointer _begin;
   const std::string_view::const_pointer _end;
   std::string_view::const_pointer _current;
-  [[no_unique_address]] Token _delayed{Token::Type::ISSUE};
   [[no_unique_address]] Token::Type _previous = Token::Type::ISSUE;
 };
 } // namespace Calc

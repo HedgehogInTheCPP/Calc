@@ -13,7 +13,6 @@ const auto &ids = Identifiers::get();
 
 constexpr inline EquationPosition Lexer::position() const noexcept {
   [[assume(_current - _begin >= 0 && _current < _end)]];
-
   return static_cast<EquationPosition>(_current - _begin);
 }
 
@@ -24,12 +23,9 @@ constexpr inline void Lexer::return_unparsable(Token &current) const noexcept {
 
 constexpr inline void Lexer::read_operator(Token &current) noexcept {
   [[assume(_current - _begin >= 1 && _current < _end)]];
-
   current.position = position();
   current.type = static_cast<Token::Type>(*_current);
-
   ++_current;
-
   [[assume(_current - _begin >= 1 && _current <= _end)]];
 }
 
@@ -46,32 +42,25 @@ constexpr inline void Lexer::read_separator(Token &
   do {
     ++_current;
   } while (_current != _end && *_current == ' ');
-
   [[assume(_current - _begin >= 1 && _current <= _end)]];
 }
 
 constexpr inline void Lexer::read_number(Token &current) noexcept {
   [[assume(_current - _begin >= 1 && _current < _end)]];
-
   current.position = position();
-
   constexpr auto options =
       fast_float::parse_options{fast_float::chars_format::general
 #ifndef FASTFLOAT_ONLY_POSITIVE_C_NUMBER_WO_INF_NAN
                                 | fast_float::chars_format::no_infnan
 #endif
       };
-  constexpr auto hints = fast_float::performance_hints::assume_round_to_nearest
-      //| fast_float::performance_hints::short_numbers
-      ;
+  constexpr auto hints = fast_float::performance_hints::assume_round_to_nearest;
   if (const auto res = fast_float::from_chars_advanced<hints>(
           _current, _end, current.number, options)) {
     [[assume(current.number >= 0 &&
              current.number <= std::numeric_limits<Value>::max())]];
-
     current.type = Token::Type::NUMBER;
     _current = res.ptr;
-
     [[assume(_current - _begin >= 1 && _current <= _end)]];
   } else [[unlikely]] {
     // Handles a value which is either too small or too large to parse.
@@ -81,18 +70,14 @@ constexpr inline void Lexer::read_number(Token &current) noexcept {
 
 constexpr inline void Lexer::read_ident(Token &current) noexcept {
   [[assume(_current - _begin >= 1 && _current < _end)]];
-
   current.position = position();
-
   const auto ident_begin = _current;
-
   do {
     ++_current;
   } while (_current != _end &&
            ((*_current >= 'A' && *_current <= 'Z') ||
             (*_current >= 'a' && *_current <= 'z') ||
             (*_current >= '0' && *_current <= '9') || *_current == '_'));
-
   if (const auto identifier = ids.find(std::string_view(ident_begin, _current));
       identifier != ids.end()) {
     const auto &[_, p] = identifier->second;
@@ -136,34 +121,25 @@ void Lexer::next(Token &current) noexcept {
     _delayed.type = Token::Type::ISSUE;
     return;
   }
-
-  bool is_separator = false;
-
-  while (_current != _end) {
+  for (auto is_separator = false; _current != _end;) {
     // https://en.cppreference.com/w/cpp/language/ascii
     [[assume(*_current >= 32 && *_current <= 126)]];
-
     if (*_current == '(' || *_current == ')' || *_current == '*' ||
         *_current == '+' || *_current == ',' || *_current == '-' ||
         *_current == '/' || *_current == '^') {
       read_operator(current);
       goto valid_token_return;
-
     } else if (*_current >= '0' && *_current <= '9') {
       read_number(current);
-
       goto valid_token_return;
-
     } else if ((*_current >= 'A' && *_current <= 'Z') ||
                (*_current >= 'a' && *_current <= 'z')) {
       read_ident(current);
       goto valid_token_return;
-
     } else if (*_current == ' ') {
       read_separator(current);
       is_separator = true;
       continue;
-
     } else [[unlikely]] {
       // invalid_token_return
       return_unparsable(current);
@@ -178,7 +154,6 @@ void Lexer::next(Token &current) noexcept {
     _previous = current.type;
     return;
   }
-
   return_result(current);
 }
 } // namespace Calc
